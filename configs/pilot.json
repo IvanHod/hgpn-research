@@ -1,0 +1,10 @@
+{
+  "sizes": [7, 5],
+  "counts_per_class": {"train": 400, "val": 100, "test": 200},
+  "data_seeds": [1001, 2002, 3003],
+  "model_seeds": [11, 22, 33],
+  "epochs": 40,
+  "batch": 100,
+  "lr": 0.025,
+  "orders": [1, 2, 3, 4]
+}
