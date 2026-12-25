@@ -11,6 +11,8 @@ class OrderLayer(Layer):
         super().__init__(7, cfg['orders'], mode != 'pilot')
         self.mode = mode
         self.center = center
+        if isinstance(center, str):
+            self.t[self.r == 0] = {"half_pi": np.pi/2, "pi": np.pi}[center]
         if cut:
             self.t = self.t % (2*np.pi)
             if cut == "negative":
@@ -54,7 +56,7 @@ class OrderLayer(Layer):
                             h*z*z/width*.95*sw*(1-sw), du], axis=-2)
 
 
-def run(tag, test_seed, variants, splits=(1001, 2002), seeds=cfg["model_seeds"]):
+def run(tag, test_seed, variants, splits=(1001, 2002), seeds=cfg["model_seeds"], *, shuffle_seed=None):
     train, val = data(sample(400, splits[0])), data(sample(100, splits[1]))
     rows = sample(400, test_seed)
     test = data(rows)
@@ -66,9 +68,12 @@ def run(tag, test_seed, variants, splits=(1001, 2002), seeds=cfg["model_seeds"])
     for mode, cut, center in variants:
         layer = OrderLayer(mode, cut, center)
         name = mode + ('_negative' if cut == 'negative' else '') + ('_cut' if cut else '') + ('_center' if center else '')
+        if isinstance(center, str):
+            name += "_" + center
         runs = output[name] = []
         for seed in seeds:
-            params, r = fit(layer, seed, dict(train=train, val=val))
+            params, r = fit(layer, seed, dict(train=train, val=val), shuffle_seed=shuffle_seed)
+            r["shuffle_seed"] = seed if shuffle_seed is None else shuffle_seed
             r.update(splits=splits, seed=seed, test_seed=test_seed, weights=[p.tolist() for p in params])
             x, y = test
             start = time.process_time()

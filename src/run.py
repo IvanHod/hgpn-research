@@ -52,10 +52,10 @@ def prepare(size, splits):
     return data
 
 
-def fit(layer, seed, data):
+def fit(layer, seed, data, *, shuffle_seed=None):
     x, y = data['train']
     vx, vy = data['val']
-    rng = np.random.default_rng(seed)
+    rng = np.random.default_rng(seed if shuffle_seed is None else shuffle_seed)
     params = init(layer, seed)
     m, v = [[np.zeros_like(p) for p in params] for _ in range(2)]
     best = np.inf
