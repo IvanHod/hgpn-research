@@ -13,6 +13,8 @@ class OrderLayer(Layer):
         self.center = center
         if cut:
             self.t = self.t % (2*np.pi)
+            if cut == "negative":
+                self.t -= 2*np.pi
 
     def fields(self, q):
         if self.mode == 'pilot':
@@ -52,8 +54,8 @@ class OrderLayer(Layer):
                             h*z*z/width*.95*sw*(1-sw), du], axis=-2)
 
 
-def run(tag, test_seed, variants):
-    train, val = data(sample(400, 1001)), data(sample(100, 2002))
+def run(tag, test_seed, variants, splits=(1001, 2002), seeds=cfg["model_seeds"]):
+    train, val = data(sample(400, splits[0])), data(sample(100, splits[1]))
     rows = sample(400, test_seed)
     test = data(rows)
     rows[:, 2] += 1/7
@@ -63,11 +65,11 @@ def run(tag, test_seed, variants):
     output = {}
     for mode, cut, center in variants:
         layer = OrderLayer(mode, cut, center)
-        name = mode + ('_cut' if cut else '') + ('_center' if center else '')
+        name = mode + ('_negative' if cut == 'negative' else '') + ('_cut' if cut else '') + ('_center' if center else '')
         runs = output[name] = []
-        for seed in cfg['model_seeds']:
+        for seed in seeds:
             params, r = fit(layer, seed, dict(train=train, val=val))
-            r.update(seed=seed, test_seed=test_seed, weights=[p.tolist() for p in params])
+            r.update(splits=splits, seed=seed, test_seed=test_seed, weights=[p.tolist() for p in params])
             x, y = test
             start = time.process_time()
             for _ in range(30):
@@ -82,7 +84,13 @@ def run(tag, test_seed, variants):
     save(tag+'.json', output)
 
 
+def confirm():
+    run("branch", 9009, [("free", cut, False) for cut in (False, True, "negative")],
+        splits=(9010, 9011), seeds=(44, 55, 66))
+
+
 if __name__ == '__main__':
     run('orders', 7007, [(m, False, False) for m in ('pilot','fixed','soft','free')])
     run('origin', 8008, [(m, c, z) for m in ('soft','free')
                          for c, z in [(False, False), (True, False), (False, True)]])
+    confirm()
