@@ -8,6 +8,8 @@ def sigmoid(z):
 
 class Layer:
     local_error = False
+    steps = 1
+    bounded = False
 
     def __init__(self, size, orders, fractional=False):
         axis = (np.arange(size)+.5)*2/size-1
@@ -58,6 +60,16 @@ def init(layer, seed):
     return [q, np.full_like(q, .6), rng.normal(0, .2, (q.size, 4)), np.zeros(4)]
 
 
+def rate(layer, raw):
+    return (1.2*sigmoid(raw) if layer.bounded else raw)/layer.steps
+
+
+def direction(layer, q, x):
+    h, j = layer.fields(q)
+    residual = x[:,None,:]-h if layer.local_error else x[:,None,:]
+    return np.einsum('bhdp,bhp->bhd',j,residual)
+
+
 def forward(layer, params, x):
     q, alpha, weight, bias = params
     h, j = layer.fields(q)
@@ -65,7 +77,12 @@ def forward(layer, params, x):
     if layer.local_error:
         # Negative gradient of half squared error per field.
         corr -= (j*h[:,None,:]).sum(-1)
+    alpha = rate(layer, alpha)
     adapted = q + alpha*corr
+    if layer.steps == 2:
+        adapted = adapted + alpha*direction(layer, adapted, x)
+    elif layer.steps != 1:
+        raise ValueError(layer.steps)
     features = layer.features(adapted).reshape(len(x), -1)
     return features @ weight + bias, (adapted, corr, features)
 
@@ -91,6 +108,20 @@ def loss_grad(layer, params, x, y):
     if layer.fractional:
         f = sigmoid(adapted[..., 4:])
         dq[..., 4:] *= f*(1-f)
+    raw = alpha
+    alpha = rate(layer, raw)
+    da = np.zeros_like(alpha)
+    if layer.steps == 2:
+        mid = q + alpha*corr
+        # The direction is a scalar potential gradient, so its Jacobian
+        # is symmetric. One complex directional derivative gives the VJP.
+        d = direction(layer, mid + 1e-20j*(dq*alpha), x)
+        da += (dq*d.real).sum(0)
+        dq += d.imag/1e-20
+    da += (dq*corr).sum(0)
+    da /= layer.steps
+    if layer.bounded:
+        da *= 1.2*sigmoid(raw)*(1-sigmoid(raw))
     # Complex-step Hessian of the spatial field contracted with the batch.
     dj = ((dq*alpha).reshape(len(x), -1).T @ x).reshape(*q.shape, -1)
     base = dq.sum(0)
@@ -103,4 +134,4 @@ def loss_grad(layer, params, x, y):
             # Differentiate both factors of J(q) h(q) with the same perturbation.
             db = (j*h[:,None,:]).sum(-1).imag/1e-20
             base[:, i] -= (dq.sum(0)*alpha*db).sum(1)
-    return loss, [base, (dq*corr).sum(0), features.T @ delta, delta.sum(0)]
+    return loss, [base, da, features.T @ delta, delta.sum(0)]
