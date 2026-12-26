@@ -34,5 +34,11 @@ def summary(tag):
         print(m,n,d.mean(0).round(2),d.std(0,ddof=1).round(2),(d>0).sum(0))
 
 
+    interaction = ((scores['ring_center','80']-scores['ring','80'])
+                   -(scores['gabor_center','80']-scores['gabor','80']))
+    print('interaction',interaction.mean(0).round(2),interaction.std(0,ddof=1).round(2),
+          (interaction>0).sum(0))
+
+
 if __name__ == '__main__':
     summary(sys.argv[1] if len(sys.argv)>1 else 'envelopes')

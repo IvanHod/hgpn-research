@@ -47,3 +47,4 @@ def run(tag, splits, seeds):
 
 if __name__ == '__main__':
     run('envelopes',(24001,24002,24003),(11,22,33,44,55,66))
+    run('envelopes_check',(25001,25002,25003),(77,88,99,111,122,133))
