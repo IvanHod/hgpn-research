@@ -10,6 +10,7 @@ class Layer:
     local_error = False
     steps = 1
     bounded = False
+    rate_limit = 1.2
 
     def __init__(self, size, orders, fractional=False):
         axis = (np.arange(size)+.5)*2/size-1
@@ -61,7 +62,7 @@ def init(layer, seed):
 
 
 def rate(layer, raw):
-    return (1.2*sigmoid(raw) if layer.bounded else raw)/layer.steps
+    return (layer.rate_limit*sigmoid(raw) if layer.bounded else raw)/layer.steps
 
 
 def direction(layer, q, x):
@@ -121,7 +122,7 @@ def loss_grad(layer, params, x, y):
     da += (dq*corr).sum(0)
     da /= layer.steps
     if layer.bounded:
-        da *= 1.2*sigmoid(raw)*(1-sigmoid(raw))
+        da *= layer.rate_limit*sigmoid(raw)*(1-sigmoid(raw))
     # Complex-step Hessian of the spatial field contracted with the batch.
     dj = ((dq*alpha).reshape(len(x), -1).T @ x).reshape(*q.shape, -1)
     base = dq.sum(0)

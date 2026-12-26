@@ -19,6 +19,7 @@ def train(mode,n,seed,ds):
 def evaluate(r,images,safe):
     layer = start(r['mode'],r['seed'])[0]
     layer.steps,layer.bounded = r['steps'],True
+    layer.rate_limit = r.get("limit",1.2)
     p = list(map(np.asarray,r['weights']))
     x = images['base'][0][:100]
     t = process_time()
