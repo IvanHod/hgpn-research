@@ -45,3 +45,4 @@ def experiment(tag, splits, seeds):
 
 if __name__ == '__main__':
     experiment('tune', (19019,19020,20020), (77,88,99,111,122,133))
+    experiment('tune_check', (21001,21002,21003), (141,152,163,174,185,196))
