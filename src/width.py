@@ -16,7 +16,7 @@ def subset(params, keep, mean=None):
     return [q[mask], alpha[mask], w[features], b]
 
 
-def train_all(train_seed, val_seed, seeds):
+def train_all(train_seed, val_seed, seeds, *, prefix=False):
     train, val = data(sample(400, train_seed)), data(sample(100, val_seed))
     assert not keys(train) & keys(val)
     runs = []
@@ -24,6 +24,8 @@ def train_all(train_seed, val_seed, seeds):
         initial = init(Layer(7, [1,2,3,4], True), seed)
         for n in (4,3,2):
             for keep in combinations(range(4), n):
+                if prefix and keep != tuple(range(n)):
+                    continue
                 orders = [i+1 for i in keep]
                 layer = Layer(7, orders, True)
                 params, info = fit(layer, seed, dict(train=train, val=val),
@@ -73,8 +75,8 @@ def evaluate(runs, splits, test):
     return int(safe.sum())
 
 
-def experiment(tag, splits, seeds):
-    runs = train_all(*splits[:2], seeds)
+def experiment(tag, splits, seeds, *, prefix=False):
+    runs = train_all(*splits[:2], seeds, prefix=prefix)
     chosen = select(runs)
     count = evaluate(chosen, splits, splits[2])
     save(tag+'.json', dict(splits=splits, shuffle=17001, safe=count, runs=runs))
@@ -82,3 +84,4 @@ def experiment(tag, splits, seeds):
 
 if __name__ == '__main__':
     experiment('width', (1001,2002,18018), (11,22,33,44,55,66))
+    experiment('width_prefix', (19019,19020,19021), (77,88,99,111,122,133), prefix=True)
