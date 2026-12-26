@@ -57,3 +57,4 @@ def run(tag,splits,seeds):
 
 if __name__ == '__main__':
     run('steps',(28001,28002,28003),(11,22,33))
+    run('steps_check',(29001,29002,29003),(44,55,66))
