@@ -54,3 +54,4 @@ def run(tag,splits,seeds):
 
 if __name__=='__main__':
     run('hierarchy',(36001,36002,36003),(11,22,33))
+    run('hierarchy_check',(37001,37002,37003),(44,55,66))
