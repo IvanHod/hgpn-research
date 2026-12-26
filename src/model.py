@@ -88,9 +88,7 @@ def forward(layer, params, x):
     return features @ weight + bias, (adapted, corr, features)
 
 
-def loss_grad(layer, params, x, y):
-    q, alpha, weight, _ = params
-    logits, (adapted, corr, features) = forward(layer, params, x)
+def head_grad(layer, weight, logits, adapted, features, y):
     shifted = logits - logits.max(1, keepdims=True)
     prob = np.exp(shifted)
     norm = prob.sum(1)
@@ -109,6 +107,13 @@ def loss_grad(layer, params, x, y):
     if layer.fractional:
         f = sigmoid(adapted[..., 4:])
         dq[..., 4:] *= f*(1-f)
+    return loss, delta, dq
+
+
+def loss_grad(layer, params, x, y):
+    q, alpha, weight, _ = params
+    logits, (adapted, corr, features) = forward(layer, params, x)
+    loss, delta, dq = head_grad(layer, weight, logits, adapted, features, y)
     raw = alpha
     alpha = rate(layer, raw)
     da = np.zeros_like(alpha)

@@ -52,7 +52,7 @@ def prepare(size, splits):
     return data
 
 
-def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, epochs=None):
+def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, epochs=None, objective=loss_grad, predict=forward):
     x, y = data['train']
     vx, vy = data['val']
     rng = np.random.default_rng(seed if shuffle_seed is None else shuffle_seed)
@@ -66,7 +66,7 @@ def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, e
         losses, norms = [], []
         for ix in rng.permutation(len(y)).reshape(-1, cfg['batch']):
             step += 1
-            ce, grads = loss_grad(layer, params, x[ix], y[ix])
+            ce, grads = objective(layer, params, x[ix], y[ix])
             losses.append(ce)
             norms.append(np.sqrt(sum((g*g).sum() for g in grads)))
             for p, g, a, b in zip(params, grads, m, v):
@@ -75,7 +75,7 @@ def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, e
                 p -= cfg['lr']*(a/(1-.9**step))/(np.sqrt(b/(1-.999**step))+1e-8)
         if snapshots is not None:
             snapshots.append([p.copy() for p in params])
-        logits = forward(layer, params, vx)[0]
+        logits = predict(layer, params, vx)[0]
         val_ce = (np.logaddexp.reduce(logits, axis=1)-logits[np.arange(len(vy)),vy]).mean()
         history.append([epoch, np.mean(losses), val_ce, (logits.argmax(1)==vy).mean(), max(norms)])
         if val_ce < best:
