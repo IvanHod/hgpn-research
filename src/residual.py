@@ -125,3 +125,4 @@ def run(tag,splits,seeds):
 
 if __name__ == '__main__':
     run('residual',(33001,33002,33003),(11,22,33,44,55,66))
+    run('residual_check',(34001,34002,34003),(77,88,99,111,122,133))
