@@ -52,7 +52,7 @@ def prepare(size, splits):
     return data
 
 
-def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None):
+def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, epochs=None):
     x, y = data['train']
     vx, vy = data['val']
     rng = np.random.default_rng(seed if shuffle_seed is None else shuffle_seed)
@@ -62,7 +62,7 @@ def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None):
     history = []
     step = 0
     start = time.process_time()
-    for epoch in range(1, cfg['epochs']+1):
+    for epoch in range(1, (cfg["epochs"] if epochs is None else epochs)+1):
         losses, norms = [], []
         for ix in rng.permutation(len(y)).reshape(-1, cfg['batch']):
             step += 1

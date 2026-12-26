@@ -5,6 +5,9 @@ from .model import Layer, sigmoid, init, forward
 from .selection import sample, panel, data, keys, fit, save, metrics
 
 
+CARTESIAN = ('gabor','gabor_center','ring','ring_center')
+
+
 class Carrier(Layer):
     def __init__(self, mode):
         super().__init__(7, [1,2,3,4], True)
@@ -20,13 +23,17 @@ class Carrier(Layer):
         amp,mu,s,v,b = map(sigmoid,(a,m,w,f,u))
         width = .05+.95*s
         k = 5*v
-        if self.mode == 'gabor':
+        if self.mode in CARTESIAN:
             angle = np.pi*(b-.5)
             along = self.x*np.cos(angle)+self.y*np.sin(angle)
             perp = self.y*np.cos(angle)-self.x*np.sin(angle)
             offset = mu-.5
             z2 = ((along-offset)**2+perp**2)/width**2
             dm = (along-offset)/width**2
+            if self.mode.startswith('ring'):
+                z2 = ((self.r-mu)/width)**2
+                dm = (self.r-mu)/width**2
+                offset = 0.0  # radial envelope has no orientation derivative
             carrier = np.pi*along
         else:
             basis = {'radial':self.r, 'phase':1.}[self.mode]
@@ -34,11 +41,11 @@ class Carrier(Layer):
             dm = (self.r-mu)/width**2
             carrier = self.t
         arg = k*carrier-p
-        if self.mode != 'gabor':
+        if self.mode not in CARTESIAN:
             arg = arg+2*np.pi*(b-.5)*basis
-        env = amp*np.exp(-.5*z2)*(self.r>0)
+        env = amp*np.exp(-.5*z2)*(1 if self.mode.endswith('_center') else (self.r>0))
         h, sine = env*np.cos(arg), env*np.sin(arg)
-        if self.mode == 'gabor':
+        if self.mode in CARTESIAN:
             du = np.pi*perp*(h*offset/width**2-sine*k*np.pi)
         else:
             du = -sine*2*np.pi*basis
@@ -53,7 +60,7 @@ def start(mode, seed):
     if mode == 'free':
         return base,[q,alpha,w,bias]
     u = np.zeros(4)
-    if mode == 'gabor':
+    if mode in CARTESIAN:
         t = (np.arange(4)+.5)/4
         u = np.log(t/(1-t))
     weight = np.zeros((4,6,4))
