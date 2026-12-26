@@ -89,3 +89,4 @@ def run(tag, splits, seeds):
 
 if __name__ == '__main__':
     run('carriers',(22001,22002,22003),(11,22,33,44,55,66))
+    run('carriers_check',(23001,23002,23003),(77,88,99,111,122,133))
