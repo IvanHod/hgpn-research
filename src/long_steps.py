@@ -50,3 +50,4 @@ def run(tag,splits,seeds):
 
 if __name__ == '__main__':
     run('long_steps',(28001,28002,28003),(11,22,33))
+    run('long_check',(30001,30002,30003),(77,88,99))
