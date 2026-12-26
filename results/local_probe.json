@@ -1,0 +1,242 @@
+[
+  {
+    "mode": "free",
+    "seed": 11,
+    "before": 5.369572473795622,
+    "after": 4.640396641506762,
+    "reduced": 0.67546875,
+    "negative": 0.25,
+    "swapped": 0.35875,
+    "offset_rms": 9.038236899081767
+  },
+  {
+    "mode": "free",
+    "seed": 22,
+    "before": 6.516306203531023,
+    "after": 5.222717329225544,
+    "reduced": 0.68203125,
+    "negative": 0.2,
+    "swapped": 0.420625,
+    "offset_rms": 12.608460032901823
+  },
+  {
+    "mode": "free",
+    "seed": 33,
+    "before": 3.5550083002275823,
+    "after": 4.504116796534572,
+    "reduced": 0.49421875,
+    "negative": 0.2,
+    "swapped": 0.298125,
+    "offset_rms": 8.338740542398629
+  },
+  {
+    "mode": "free",
+    "seed": 44,
+    "before": 4.829517945644281,
+    "after": 4.999154057899129,
+    "reduced": 0.6346875,
+    "negative": 0.25,
+    "swapped": 0.373125,
+    "offset_rms": 6.251818222518613
+  },
+  {
+    "mode": "free",
+    "seed": 55,
+    "before": 4.144743902021362,
+    "after": 4.691786044462987,
+    "reduced": 0.560625,
+    "negative": 0.25,
+    "swapped": 0.261875,
+    "offset_rms": 7.598832493868244
+  },
+  {
+    "mode": "free",
+    "seed": 66,
+    "before": 4.7908386665240075,
+    "after": 4.319204527907613,
+    "reduced": 0.59953125,
+    "negative": 0.35,
+    "swapped": 0.088125,
+    "offset_rms": 10.827813725704011
+  },
+  {
+    "mode": "free_local",
+    "seed": 11,
+    "before": 3.80464883988319,
+    "after": 3.711186284421794,
+    "reduced": 0.686875,
+    "negative": 0.2,
+    "swapped": 0.396875,
+    "offset_rms": 2.2065989018473418
+  },
+  {
+    "mode": "free_local",
+    "seed": 22,
+    "before": 5.3498894378177875,
+    "after": 5.8933990205621924,
+    "reduced": 0.5628125,
+    "negative": 0.35,
+    "swapped": 0.370625,
+    "offset_rms": 2.216844591230785
+  },
+  {
+    "mode": "free_local",
+    "seed": 33,
+    "before": 4.333016970166362,
+    "after": 2.5980667065801715,
+    "reduced": 0.75953125,
+    "negative": 0.2,
+    "swapped": 0.60625,
+    "offset_rms": 2.032674785956856
+  },
+  {
+    "mode": "free_local",
+    "seed": 44,
+    "before": 5.341270733228649,
+    "after": 4.730573025980496,
+    "reduced": 0.674375,
+    "negative": 0.3,
+    "swapped": 0.471875,
+    "offset_rms": 2.1258815696906206
+  },
+  {
+    "mode": "free_local",
+    "seed": 55,
+    "before": 4.1617749186920125,
+    "after": 2.3713804567270556,
+    "reduced": 0.721875,
+    "negative": 0.3,
+    "swapped": 0.47,
+    "offset_rms": 2.2774380635636757
+  },
+  {
+    "mode": "free_local",
+    "seed": 66,
+    "before": 4.534554285223604,
+    "after": 4.550915297038016,
+    "reduced": 0.71625,
+    "negative": 0.35,
+    "swapped": 0.43375,
+    "offset_rms": 1.8645285127931182
+  },
+  {
+    "mode": "ring_center",
+    "seed": 11,
+    "before": 6.130321540491218,
+    "after": 4.949549662772296,
+    "reduced": 0.625625,
+    "negative": 0.20833333333333334,
+    "swapped": 0.340625,
+    "offset_rms": 9.720444752384322
+  },
+  {
+    "mode": "ring_center",
+    "seed": 22,
+    "before": 7.551092291996261,
+    "after": 6.102594183502535,
+    "reduced": 0.61109375,
+    "negative": 0.25,
+    "swapped": 0.254375,
+    "offset_rms": 5.10832176265273
+  },
+  {
+    "mode": "ring_center",
+    "seed": 33,
+    "before": 6.428388595520248,
+    "after": 7.058472593119209,
+    "reduced": 0.60484375,
+    "negative": 0.3333333333333333,
+    "swapped": 0.411875,
+    "offset_rms": 8.091898145164947
+  },
+  {
+    "mode": "ring_center",
+    "seed": 44,
+    "before": 6.13935663575335,
+    "after": 4.534898037309821,
+    "reduced": 0.66390625,
+    "negative": 0.20833333333333334,
+    "swapped": 0.67125,
+    "offset_rms": 5.918196635367544
+  },
+  {
+    "mode": "ring_center",
+    "seed": 55,
+    "before": 6.218207553601285,
+    "after": 5.474771179321867,
+    "reduced": 0.5184375,
+    "negative": 0.16666666666666666,
+    "swapped": 0.310625,
+    "offset_rms": 9.330530661399406
+  },
+  {
+    "mode": "ring_center",
+    "seed": 66,
+    "before": 4.734243164643351,
+    "after": 3.9674342117473316,
+    "reduced": 0.62578125,
+    "negative": 0.2916666666666667,
+    "swapped": 0.356875,
+    "offset_rms": 6.354059248086913
+  },
+  {
+    "mode": "ring_center_local",
+    "seed": 11,
+    "before": 6.905770731892735,
+    "after": 5.254610513693445,
+    "reduced": 0.58234375,
+    "negative": 0.2916666666666667,
+    "swapped": 0.56375,
+    "offset_rms": 3.215993875664505
+  },
+  {
+    "mode": "ring_center_local",
+    "seed": 22,
+    "before": 3.406815349078117,
+    "after": 3.8475812889611234,
+    "reduced": 0.4778125,
+    "negative": 0.20833333333333334,
+    "swapped": 0.5,
+    "offset_rms": 2.3134026515100086
+  },
+  {
+    "mode": "ring_center_local",
+    "seed": 33,
+    "before": 7.183410853911619,
+    "after": 2.159046513158421,
+    "reduced": 0.95875,
+    "negative": 0.20833333333333334,
+    "swapped": 0.69125,
+    "offset_rms": 1.5810454032077403
+  },
+  {
+    "mode": "ring_center_local",
+    "seed": 44,
+    "before": 6.01068005231765,
+    "after": 1.9343428351543421,
+    "reduced": 0.9859375,
+    "negative": 0.25,
+    "swapped": 0.581875,
+    "offset_rms": 2.623786833678647
+  },
+  {
+    "mode": "ring_center_local",
+    "seed": 55,
+    "before": 8.74724990980823,
+    "after": 4.152340840463842,
+    "reduced": 0.9046875,
+    "negative": 0.08333333333333333,
+    "swapped": 0.5575,
+    "offset_rms": 2.9320628628896026
+  },
+  {
+    "mode": "ring_center_local",
+    "seed": 66,
+    "before": 5.950268722289245,
+    "after": 3.0048598883611066,
+    "reduced": 0.7540625,
+    "negative": 0.3333333333333333,
+    "swapped": 0.26875,
+    "offset_rms": 2.1929868129894516
+  }
+]

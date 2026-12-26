@@ -2,9 +2,15 @@
 from concurrent.futures import ProcessPoolExecutor
 from time import process_time
 import numpy as np
-from .carriers import start, forward, fit, keys, panel, sample, data, metrics, save
+from .carriers import start as carrier_start, forward, fit, keys, panel, sample, data, metrics, save
 
 MODES = ('free','phase','radial','gabor','gabor_center','ring','ring_center')
+
+
+def start(mode, seed):
+    layer, params = carrier_start(mode.removesuffix('_local'), seed)
+    layer.local_error = mode.endswith('_local')
+    return layer, params
 
 
 def trajectory(seed, mode, ds):
@@ -18,14 +24,14 @@ def trajectory(seed, mode, ds):
     return r
 
 
-def run(tag, splits, seeds):
+def run(tag, splits, seeds, modes=MODES):
     ds = dict(train=data(sample(400,splits[0])), val=data(sample(100,splits[1])))
     images,safe = panel(splits[2])
     assert not keys(ds['train']) & keys(ds['val'])
     seen = keys(ds['train']) | keys(ds['val'])
     assert not any(keys(v) & seen for v in images.values())
     with ProcessPoolExecutor(max_workers=3) as pool:
-        jobs = [pool.submit(trajectory,seed,mode,ds) for seed in seeds for mode in MODES]
+        jobs = [pool.submit(trajectory,seed,mode,ds) for seed in seeds for mode in modes]
         runs = [j.result() for j in jobs]
     for r in runs:
         layer = start(r['mode'],r['seed'])[0]

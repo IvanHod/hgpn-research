@@ -1,0 +1,7 @@
+"""OPENBLAS_NUM_THREADS=1 python -m src.local"""
+from .envelopes import run
+
+MODES = ('free','free_local','ring_center','ring_center_local')
+
+if __name__ == '__main__':
+    run('local',(26001,26002,26003),(11,22,33,44,55,66),MODES)

@@ -7,6 +7,8 @@ def sigmoid(z):
 
 
 class Layer:
+    local_error = False
+
     def __init__(self, size, orders, fractional=False):
         axis = (np.arange(size)+.5)*2/size-1
         y, x = np.meshgrid(axis, axis, indexing='ij')
@@ -58,8 +60,11 @@ def init(layer, seed):
 
 def forward(layer, params, x):
     q, alpha, weight, bias = params
-    j = layer.fields(q)[1]
+    h, j = layer.fields(q)
     corr = (x @ j.reshape(q.size, -1).T).reshape(-1, *q.shape)
+    if layer.local_error:
+        # Negative gradient of half squared error per field.
+        corr -= (j*h[:,None,:]).sum(-1)
     adapted = q + alpha*corr
     features = layer.features(adapted).reshape(len(x), -1)
     return features @ weight + bias, (adapted, corr, features)
@@ -92,5 +97,10 @@ def loss_grad(layer, params, x, y):
     for i in range(q.shape[1]):
         z = q.astype(complex)
         z[:, i] += 1e-20j
-        base[:, i] += (dj*layer.fields(z)[1].imag/1e-20).sum((1, 2))
+        h, j = layer.fields(z)
+        base[:, i] += (dj*j.imag/1e-20).sum((1, 2))
+        if layer.local_error:
+            # Differentiate both factors of J(q) h(q) with the same perturbation.
+            db = (j*h[:,None,:]).sum(-1).imag/1e-20
+            base[:, i] -= (dq.sum(0)*alpha*db).sum(1)
     return loss, [base, (dq*corr).sum(0), features.T @ delta, delta.sum(0)]
