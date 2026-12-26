@@ -84,8 +84,8 @@ def loss_grad(layer, params, x, y):
     dq[..., 2] *= m*(1-m)
     dq[..., 3] *= (w-.05)*(1-w)/.95
     if layer.fractional:
-        f = sigmoid(adapted[..., 4])
-        dq[..., 4] *= f*(1-f)
+        f = sigmoid(adapted[..., 4:])
+        dq[..., 4:] *= f*(1-f)
     # Complex-step Hessian of the spatial field contracted with the batch.
     dj = ((dq*alpha).reshape(len(x), -1).T @ x).reshape(*q.shape, -1)
     base = dq.sum(0)
