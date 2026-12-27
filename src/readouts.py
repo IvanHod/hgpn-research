@@ -57,7 +57,7 @@ def objective(_,p,x,y):
     return (norm-z[idx]).mean(),[x.T@d,d.sum(0)]
 
 
-def run(tag,source,seeds):
+def run(tag,source,seeds,lr=.025):
     info = json.loads((out/(source+'.json')).read_text())
     batches = [data(sample(n,s)) for n,s in zip((200,50,400),seeds,strict=True)]
     seen = set()
@@ -79,7 +79,7 @@ def run(tag,source,seeds):
                   zip(('train','val','test'),features,batches,strict=True)}
             init = [np.zeros((len(mu),4)),np.zeros(4)]
             p,r = fit(None,model['seed'],ds,initial=init,objective=objective,
-                      predict=linear,epochs=60,shuffle_seed=17001)
+                      predict=linear,lr=lr,epochs=60,shuffle_seed=17001)
             # Fold training-only normalization into the linear head.
             w = p[0]/sd[:,None]
             b = p[1]-mu@w
@@ -94,9 +94,11 @@ def run(tag,source,seeds):
                      weights=[w.tolist(),b.tolist()],test=metrics(y,z.argmax(1)),
                      ce=objective(None,p,x,y)[0])
             rows.append(r)
-    save(tag+'.json',dict(source=source,splits=seeds,shuffle=17001,runs=rows))
+    save(tag+'.json',dict(source=source,lr=lr,splits=seeds,shuffle=17001,runs=rows))
 
 
 if __name__=='__main__':
     run('readouts','hierarchy',(38001,38002,38003))
     run('readouts_check','hierarchy_check',(39001,39002,39003))
+    run('readouts_slow','hierarchy',(38001,38002,38003),.0025)
+    run('readouts_slow_check','hierarchy_check',(39001,39002,39003),.0025)

@@ -20,5 +20,5 @@ def summary(tag):
 
 
 if __name__=='__main__':
-    for name in ('readouts','readouts_check'):
+    for name in ('readouts','readouts_check','readouts_slow','readouts_slow_check'):
         summary(name)

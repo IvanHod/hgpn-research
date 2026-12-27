@@ -52,7 +52,7 @@ def prepare(size, splits):
     return data
 
 
-def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, epochs=None, objective=loss_grad, predict=forward):
+def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, epochs=None, objective=loss_grad, predict=forward, lr=None):
     x, y = data['train']
     vx, vy = data['val']
     rng = np.random.default_rng(seed if shuffle_seed is None else shuffle_seed)
@@ -72,7 +72,7 @@ def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, e
             for p, g, a, b in zip(params, grads, m, v):
                 a[:] = .9*a+.1*g
                 b[:] = .999*b+.001*g*g
-                p -= cfg['lr']*(a/(1-.9**step))/(np.sqrt(b/(1-.999**step))+1e-8)
+                p -= (cfg["lr"] if lr is None else lr)*(a/(1-.9**step))/(np.sqrt(b/(1-.999**step))+1e-8)
         if snapshots is not None:
             snapshots.append([p.copy() for p in params])
         logits = predict(layer, params, vx)[0]
