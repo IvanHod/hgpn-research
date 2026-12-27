@@ -21,3 +21,8 @@ class Vertex(unittest.TestCase):
     def test_vertex_sign(self):
         rows = np.array([[1,0,0,0,.6,.3,1,np.pi/4],[1,np.pi/2,0,0,.6,.3,1,np.pi/4]])
         np.testing.assert_allclose(vertices(rows),[[0,-.3],[.3,0]],atol=1e-12)
+
+    def test_contrasts(self):
+        from src.vertex_effects import contrasts
+        a = np.array([[0.,1.,2.],[3.,0.,3.],[2.,1.,0.]])
+        self.assertEqual(contrasts(a),dict(offset=3.,rotation=1.,reinforce=2.))

@@ -1,0 +1,794 @@
+[
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "line",
+    "key": "offset",
+    "delta": 0.9722222222222222,
+    "interval": [
+      0.3703703703703703,
+      1.6666666666666667
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "line",
+    "key": "rotation",
+    "delta": 0.23148148148148143,
+    "interval": [
+      0.0,
+      0.5555555555555555
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "line",
+    "key": "reinforce",
+    "delta": 6.574074074074073,
+    "interval": [
+      4.4907407407407405,
+      8.75
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "all",
+    "key": "offset",
+    "delta": 0.4629629629629629,
+    "interval": [
+      -0.4629629629629631,
+      1.3425925925925926
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "all",
+    "key": "rotation",
+    "delta": -0.2777777777777778,
+    "interval": [
+      -1.0185185185185186,
+      0.32407407407407407
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "all",
+    "key": "reinforce",
+    "delta": 7.268518518518517,
+    "interval": [
+      5.138888888888888,
+      9.538194444444438
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "arc",
+    "key": "offset",
+    "delta": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "arc",
+    "key": "rotation",
+    "delta": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "arc",
+    "key": "reinforce",
+    "delta": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "cross",
+    "key": "offset",
+    "delta": -0.5092592592592593,
+    "interval": [
+      -1.1574074074074072,
+      -0.09259259259259257
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "cross",
+    "key": "rotation",
+    "delta": -0.5092592592592592,
+    "interval": [
+      -1.2499999999999998,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "linear",
+    "metric": "cross",
+    "key": "reinforce",
+    "delta": 0.6944444444444444,
+    "interval": [
+      0.23148148148148145,
+      1.2962962962962963
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "line",
+    "key": "offset",
+    "delta": 0.23148148148148143,
+    "interval": [
+      -0.2777777777777778,
+      0.7870370370370369
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "line",
+    "key": "rotation",
+    "delta": -0.6944444444444446,
+    "interval": [
+      -1.3888888888888893,
+      -5.871846219128875e-17
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "line",
+    "key": "reinforce",
+    "delta": 11.064814814814813,
+    "interval": [
+      9.211805555555555,
+      13.148148148148145
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "all",
+    "key": "offset",
+    "delta": 0.23148148148148143,
+    "interval": [
+      -0.2777777777777778,
+      0.7870370370370369
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "all",
+    "key": "rotation",
+    "delta": -0.4629629629629631,
+    "interval": [
+      -1.2037037037037037,
+      0.2777777777777776
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "all",
+    "key": "reinforce",
+    "delta": 11.435185185185183,
+    "interval": [
+      9.537037037037036,
+      13.518518518518517
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "arc",
+    "key": "offset",
+    "delta": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "arc",
+    "key": "rotation",
+    "delta": 0.13888888888888887,
+    "interval": [
+      0.0,
+      0.32407407407407407
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "arc",
+    "key": "reinforce",
+    "delta": -0.04629629629629629,
+    "interval": [
+      -0.23148148148148143,
+      0.09259259259259257
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "cross",
+    "key": "offset",
+    "delta": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "cross",
+    "key": "rotation",
+    "delta": 0.09259259259259257,
+    "interval": [
+      0.0,
+      0.23148148148148143
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "cnn",
+    "metric": "cross",
+    "key": "reinforce",
+    "delta": 0.4166666666666666,
+    "interval": [
+      0.13888888888888887,
+      0.7870370370370369
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "line",
+    "key": "offset",
+    "delta": 0.46296296296296285,
+    "interval": [
+      -9.868649107778609e-19,
+      0.9722222222222221
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "line",
+    "key": "rotation",
+    "delta": 0.6481481481481481,
+    "interval": [
+      -4.934324553889304e-19,
+      1.3425925925925923
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "line",
+    "key": "reinforce",
+    "delta": 3.9351851851851847,
+    "interval": [
+      2.9629629629629624,
+      4.9074074074074066
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "all",
+    "key": "offset",
+    "delta": -0.5555555555555552,
+    "interval": [
+      -1.8518518518518514,
+      0.6481481481481481
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "all",
+    "key": "rotation",
+    "delta": -2.9629629629629624,
+    "interval": [
+      -4.999999999999999,
+      -0.925925925925926
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "all",
+    "key": "reinforce",
+    "delta": 2.0833333333333326,
+    "interval": [
+      0.18518518518518515,
+      4.0740740740740735
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "arc",
+    "key": "offset",
+    "delta": -1.0648148148148147,
+    "interval": [
+      -2.177083333333333,
+      -0.04629629629629621
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "arc",
+    "key": "rotation",
+    "delta": -4.444444444444444,
+    "interval": [
+      -6.342592592592592,
+      -2.638888888888889
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "arc",
+    "key": "reinforce",
+    "delta": -3.4722222222222223,
+    "interval": [
+      -4.769675925925926,
+      -2.0821759259259314
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "cross",
+    "key": "offset",
+    "delta": 0.04629629629629629,
+    "interval": [
+      -0.4166666666666666,
+      0.5092592592592592
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "cross",
+    "key": "rotation",
+    "delta": 0.8333333333333331,
+    "interval": [
+      0.0925925925925927,
+      1.5277777777777777
+    ]
+  },
+  {
+    "tag": "vertex",
+    "kind": "h1",
+    "metric": "cross",
+    "key": "reinforce",
+    "delta": 1.6203703703703702,
+    "interval": [
+      0.9722222222222219,
+      2.3148148148148144
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "line",
+    "key": "offset",
+    "delta": 0.14450867052023122,
+    "interval": [
+      0.0,
+      0.43352601156069365
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "line",
+    "key": "rotation",
+    "delta": 2.071290944123314,
+    "interval": [
+      1.1078998073217725,
+      3.082851637764932
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "line",
+    "key": "reinforce",
+    "delta": 11.84971098265896,
+    "interval": [
+      9.34489402697495,
+      14.595375722543352
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "all",
+    "key": "offset",
+    "delta": -0.3853564547206165,
+    "interval": [
+      -1.2042389210019269,
+      0.28901734104046245
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "all",
+    "key": "rotation",
+    "delta": 2.5529865125240847,
+    "interval": [
+      1.3487475915221578,
+      3.8053949903660884
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "all",
+    "key": "reinforce",
+    "delta": 13.872832369942197,
+    "interval": [
+      11.17533718689788,
+      16.667870905587662
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "arc",
+    "key": "offset",
+    "delta": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "arc",
+    "key": "rotation",
+    "delta": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "arc",
+    "key": "reinforce",
+    "delta": 0.1445086705202312,
+    "interval": [
+      0.0,
+      0.3371868978805394
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "cross",
+    "key": "offset",
+    "delta": -0.5298651252408477,
+    "interval": [
+      -1.3017822736030829,
+      0.048169556840077066
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "cross",
+    "key": "rotation",
+    "delta": 0.4816955684007707,
+    "interval": [
+      -0.24084778420038538,
+      1.300578034682081
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "linear",
+    "metric": "cross",
+    "key": "reinforce",
+    "delta": 1.8786127167630058,
+    "interval": [
+      0.9140173410404624,
+      3.0346820809248554
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "line",
+    "key": "offset",
+    "delta": 0.8670520231213871,
+    "interval": [
+      0.43352601156069365,
+      1.3487475915221578
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "line",
+    "key": "rotation",
+    "delta": 2.9383429672447012,
+    "interval": [
+      2.0231213872832368,
+      3.853564547206165
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "line",
+    "key": "reinforce",
+    "delta": 19.460500963391137,
+    "interval": [
+      17.29287090558767,
+      21.677504816955675
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "all",
+    "key": "offset",
+    "delta": 1.2524084778420037,
+    "interval": [
+      0.770712909441233,
+      1.8304431599229285
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "all",
+    "key": "rotation",
+    "delta": 4.624277456647399,
+    "interval": [
+      3.3718689788053946,
+      5.973025048169556
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "all",
+    "key": "reinforce",
+    "delta": 22.15799614643545,
+    "interval": [
+      19.942196531791907,
+      24.518304431599226
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "arc",
+    "key": "offset",
+    "delta": 0.3853564547206165,
+    "interval": [
+      0.1445086705202312,
+      0.6743737957610789
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "arc",
+    "key": "rotation",
+    "delta": 1.2524084778420037,
+    "interval": [
+      0.5298651252408477,
+      2.0712909441233136
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "arc",
+    "key": "reinforce",
+    "delta": 1.3487475915221578,
+    "interval": [
+      0.770712909441233,
+      1.9749518304431597
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "cross",
+    "key": "offset",
+    "delta": 0.0,
+    "interval": [
+      0.0,
+      0.0
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "cross",
+    "key": "rotation",
+    "delta": 0.43352601156069365,
+    "interval": [
+      0.19267822736030826,
+      0.722543352601156
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "cnn",
+    "metric": "cross",
+    "key": "reinforce",
+    "delta": 1.3487475915221578,
+    "interval": [
+      0.8670520231213871,
+      1.9267822736030824
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "line",
+    "key": "offset",
+    "delta": 0.5298651252408476,
+    "interval": [
+      0.09633911368015413,
+      0.9633911368015412
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "line",
+    "key": "rotation",
+    "delta": 1.2524084778420037,
+    "interval": [
+      0.5780346820809248,
+      1.9279865125240783
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "line",
+    "key": "reinforce",
+    "delta": 7.514450867052021,
+    "interval": [
+      6.213872832369941,
+      8.86319845857418
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "all",
+    "key": "offset",
+    "delta": 3.227360308285163,
+    "interval": [
+      1.9749518304431597,
+      4.4328034682080855
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "all",
+    "key": "rotation",
+    "delta": 7.755298651252407,
+    "interval": [
+      6.021194605009633,
+      9.538776493256254
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "all",
+    "key": "reinforce",
+    "delta": 11.416184971098263,
+    "interval": [
+      9.441233140655104,
+      13.29479768786127
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "arc",
+    "key": "offset",
+    "delta": 3.082851637764932,
+    "interval": [
+      2.0231213872832368,
+      4.142581888246627
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "arc",
+    "key": "rotation",
+    "delta": 6.40655105973025,
+    "interval": [
+      4.91329479768786,
+      7.947976878612714
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "arc",
+    "key": "reinforce",
+    "delta": 0.5780346820809248,
+    "interval": [
+      -0.723747591522158,
+      1.9749518304431595
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "cross",
+    "key": "offset",
+    "delta": -0.3853564547206165,
+    "interval": [
+      -0.81888246628131,
+      0.048169556840077066
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "cross",
+    "key": "rotation",
+    "delta": 0.09633911368015413,
+    "interval": [
+      -0.43352601156069354,
+      0.6262042389210019
+    ]
+  },
+  {
+    "tag": "vertex_check",
+    "kind": "h1",
+    "metric": "cross",
+    "key": "reinforce",
+    "delta": 3.3236994219653173,
+    "interval": [
+      2.45664739884393,
+      4.1919556840077
+    ]
+  }
+]
