@@ -26,7 +26,11 @@ def compile_forward(layers,p):
         if len(layers)==2:
             h = ring(a,x,y).reshape(b,4,4,49)
             q,j = maps[1]
-            a = (merge(h,weights)@j+q).reshape(b,8,6)
+            raster = merge(h,weights)
+            if raster.ndim==3:
+                a = np.einsum('bfp,pfd->bfd',raster,j.reshape(196,8,6))+q.reshape(8,6)
+            else:
+                a = (raster@j+q).reshape(b,8,6)
         return layers[-1].features(a).reshape(b,-1)@p[-2]+p[-1]
     return predict
 

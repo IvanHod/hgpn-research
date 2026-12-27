@@ -15,7 +15,7 @@ def train(depth,seed,ds,learned=False):
     layers,p = setup(depth,seed)
     if learned:
         assert depth==2
-        p.insert(4,np.zeros(4))
+        p.insert(4,np.zeros((8,4) if learned=="individual" else 4))
     weights,r = fit(layers,seed,ds,initial=p,shuffle_seed=17001,epochs=40,
                     objective=backward,predict=forward)
     return dict(r,learned=learned,depth=depth,seed=seed,weights=[a.tolist() for a in weights])

@@ -34,7 +34,7 @@ def audit(tag,seed):
     x,y = render(rows,14),rows[:,0]
     records = []
     print(tag,info['safe'],[len(y) for _,y in panels])
-    for learned in (False,True):
+    for learned in dict.fromkeys(r["learned"] for r in info["runs"]):
         runs = sorted([r for r in info['runs'] if r['learned']==learned],key=lambda r:r['seed'])
         for r in runs:
             assert r['epoch']==1+np.argmin([h[2] for h in r['history']])

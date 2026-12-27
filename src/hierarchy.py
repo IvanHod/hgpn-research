@@ -31,7 +31,10 @@ def setup(depth,seed):
 
 def adapt(layer,q,u,x):
     j = layer.fields(q)[1].reshape(q.size,-1)
-    corr = (x @ j.T).reshape(len(x),*q.shape)
+    if x.ndim==3:
+        corr = np.einsum('bfp,fdp->bfd',x,j.reshape(*q.shape,-1))
+    else:
+        corr = (x @ j.T).reshape(len(x),*q.shape)
     return q+1.2*sigmoid(u)*corr,(x,corr,j)
 
 
@@ -41,22 +44,30 @@ def vjp(layer,q,u,cache,d):
     dc = d*(1.2*s)
     du = (d*corr).sum(0)*1.2*s*(1-s)
     flat = dc.reshape(len(x),-1)
-    dj = (flat.T @ x).reshape(*q.shape,-1)
+    if x.ndim==3:
+        dj = np.einsum('bfd,bfp->fdp',dc,x)
+        dx = np.einsum('bfd,fdp->bfp',dc,j.reshape(*q.shape,-1))
+    else:
+        dj = (flat.T @ x).reshape(*q.shape,-1)
+        dx = flat @ j
     dq = d.sum(0)
     for i in range(q.shape[1]):
         z = q.astype(complex)
         z[:,i] += 1e-20j
         dq[:,i] += (dj*layer.fields(z)[1].imag/1e-20).sum((1,2))
-    return [dq,du],flat @ j
+    return [dq,du],dx
 
 
 def channels(logits):
-    a = np.exp(logits-logits.max())
-    return a/a.sum()
+    a = np.exp(logits-logits.max(axis=-1,keepdims=True))
+    return a/a.sum(axis=-1,keepdims=True)
 
 
 def merge(h,weights=None):
     # Average four fields within each tile, then stitch disjoint supports.
+    if weights is not None and weights.ndim==2:
+        tiles = np.einsum('bthp,fh->bftp',h,weights)
+        return tiles.reshape(len(h),len(weights),2,2,7,7).transpose(0,1,2,4,3,5).reshape(len(h),len(weights),196)
     values = h.mean(2) if weights is None else (h*weights[None,None,:,None]).sum(2)
     return values.reshape(-1,2,2,7,7).transpose(0,1,3,2,4).reshape(-1,196)
 
@@ -83,13 +94,21 @@ def backward(layers,p,x,y):
     if len(layers)==2:
         second,dx = vjp(layers[1],p[2],p[3],c2,d)
         grads = second+grads
-        tile_grad = split(dx).reshape(-1,49)
-        if len(p)==7:
+        if dx.ndim==3:
             jac,h,weights = jac
-            dw = np.einsum('bhk,bk->h',h,tile_grad)
-            grads.insert(2,weights*(dw-weights@dw))
+            tile_grad = split(dx.reshape(-1,196)).reshape(len(x),8,4,49)
+            dw = np.einsum('bftp,bthp->fh',tile_grad,h.reshape(-1,4,4,49))
+            grads.insert(2,weights*(dw-(weights*dw).sum(1,keepdims=True)))
+            dh = np.einsum('bftp,fh->bthp',tile_grad,weights).reshape(-1,4,49)
+            d = np.einsum('bhdk,bhk->bhd',jac,dh)
         else:
-            weights = np.full(4,.25)
-        d = np.einsum('bhdk,bk->bhd',jac,tile_grad)*weights[None,:,None]
+            tile_grad = split(dx).reshape(-1,49)
+            if len(p)==7:
+                jac,h,weights = jac
+                dw = np.einsum('bhk,bk->h',h,tile_grad)
+                grads.insert(2,weights*(dw-weights@dw))
+            else:
+                weights = np.full(4,.25)
+            d = np.einsum('bhdk,bk->bhd',jac,tile_grad)*weights[None,:,None]
     first,_ = vjp(layers[0],p[0],p[1],c1,d.reshape(-1,4,6))
     return loss,first+grads
