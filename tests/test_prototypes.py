@@ -22,3 +22,9 @@ class Prototypes(unittest.TestCase):
         x = np.zeros((1,1,1))
         self.assertEqual(affine(m)(x).argmax(),0)
         verify(x,m,affine(m))
+
+    def test_unit(self):
+        from src.prototype_unit import unit
+        x = np.array([[[3.,4.]],[[0.,0.]]])
+        np.testing.assert_allclose(unit(x),[[[.6,.8]],[[0.,0.]]])
+        np.testing.assert_allclose(unit(x*2),unit(x))
