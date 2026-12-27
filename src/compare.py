@@ -62,7 +62,8 @@ def evaluate(kind, seed, p, fn, r, images, safe):
     full = metrics(y,z.argmax(1))
     if 'full' in r:
         assert full == r['full']
-    assert r['epoch'] == 1+np.argmin(np.array(r['history'])[:,2])
+    if r['history']:
+        assert r['epoch'] == 1+np.argmin(np.array(r['history'])[:,2])
     row = dict(kind=kind, seed=seed, params=sum(w.size for w in p), full=full,
                ce=(np.logaddexp.reduce(z,axis=1)-z[np.arange(len(y)),y]).mean(),
                **{k:r[k] for k in ('history','epoch','train_cpu_s')})
