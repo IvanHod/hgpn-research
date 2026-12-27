@@ -21,7 +21,7 @@ def train(depth,seed,ds,learned=False):
     return dict(r,learned=learned,depth=depth,seed=seed,weights=[a.tolist() for a in weights])
 
 
-def run(tag,splits,seeds,variants=((1,False),(2,False))):
+def dataset(splits):
     ds = dict(train=data(sample(200,splits[0])),val=data(sample(50,splits[1])))
     base = sample(200,splits[2])
     safe = np.ones(len(base),bool)
@@ -34,6 +34,11 @@ def run(tag,splits,seeds,variants=((1,False),(2,False))):
     assert not keys(ds['train']) & keys(ds['val'])
     seen = keys(ds['train']) | keys(ds['val'])
     assert not any(keys(pair) & seen for pair in images.values())
+    return ds, images, safe
+
+
+def run(tag,splits,seeds,variants=((1,False),(2,False))):
+    ds, images, safe = dataset(splits)
     with ProcessPoolExecutor(max_workers=3) as pool:
         jobs = [pool.submit(train,d,s,ds,learned) for s in seeds for d,learned in variants]
         runs = [job.result() for job in jobs]
