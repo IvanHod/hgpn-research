@@ -50,9 +50,15 @@ def vjp(layer,q,u,cache,d):
     return [dq,du],flat @ j
 
 
-def merge(h):
+def channels(logits):
+    a = np.exp(logits-logits.max())
+    return a/a.sum()
+
+
+def merge(h,weights=None):
     # Average four fields within each tile, then stitch disjoint supports.
-    return h.mean(2).reshape(-1,2,2,7,7).transpose(0,1,3,2,4).reshape(-1,196)
+    values = h.mean(2) if weights is None else (h*weights[None,None,:,None]).sum(2)
+    return values.reshape(-1,2,2,7,7).transpose(0,1,3,2,4).reshape(-1,196)
 
 
 def forward(layers,p,x):
@@ -60,7 +66,10 @@ def forward(layers,p,x):
     c2 = jac = None
     if len(layers)==2:
         h,jac = layers[0].fields(a)
-        z,c2 = adapt(layers[1],p[2],p[3],merge(h.reshape(-1,4,4,49)))
+        weights = channels(p[4]) if len(p)==7 else None
+        z,c2 = adapt(layers[1],p[2],p[3],merge(h.reshape(-1,4,4,49),weights))
+        if weights is not None:
+            jac = (jac,h,weights)
     else:
         z = a.reshape(-1,16,6)
     f = layers[-1].features(z).reshape(len(x),-1)
@@ -74,6 +83,13 @@ def backward(layers,p,x,y):
     if len(layers)==2:
         second,dx = vjp(layers[1],p[2],p[3],c2,d)
         grads = second+grads
-        d = np.einsum('bhdk,bk->bhd',jac,split(dx).reshape(-1,49))/4
+        tile_grad = split(dx).reshape(-1,49)
+        if len(p)==7:
+            jac,h,weights = jac
+            dw = np.einsum('bhk,bk->h',h,tile_grad)
+            grads.insert(2,weights*(dw-weights@dw))
+        else:
+            weights = np.full(4,.25)
+        d = np.einsum('bhdk,bk->bhd',jac,tile_grad)*weights[None,:,None]
     first,_ = vjp(layers[0],p[0],p[1],c1,d.reshape(-1,4,6))
     return loss,first+grads

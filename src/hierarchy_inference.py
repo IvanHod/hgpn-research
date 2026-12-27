@@ -2,7 +2,7 @@
 from time import process_time
 import json
 import numpy as np
-from .hierarchy import setup, split, merge, forward, sigmoid
+from .hierarchy import channels, setup, split, merge, forward, sigmoid
 from .tiles import ring
 from .run import sample, render, save, out
 
@@ -17,6 +17,8 @@ def compile_forward(layers,p):
     axis = (np.arange(7)+.5)*2/7-1
     x,y = (v.ravel() for v in np.meshgrid(axis,axis))
 
+    weights = channels(p[4]) if len(p)==7 else None
+
     def predict(images):
         b = len(images)
         q,j = maps[0]
@@ -24,7 +26,7 @@ def compile_forward(layers,p):
         if len(layers)==2:
             h = ring(a,x,y).reshape(b,4,4,49)
             q,j = maps[1]
-            a = (merge(h)@j+q).reshape(b,8,6)
+            a = (merge(h,weights)@j+q).reshape(b,8,6)
         return layers[-1].features(a).reshape(b,-1)@p[-2]+p[-1]
     return predict
 
