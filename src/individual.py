@@ -10,3 +10,4 @@ def experiment(tag,base,seeds):
 
 if __name__=='__main__':
     experiment('individual',43000,(11,22,33))
+    experiment('individual_check',44000,(44,55,66))
