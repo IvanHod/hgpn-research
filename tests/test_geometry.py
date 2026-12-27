@@ -23,3 +23,8 @@ class Geometry(unittest.TestCase):
             self.assertTrue(all(inside(r) for r in view))
         np.testing.assert_array_equal(a[:,0,5],[.255,.255,.325,.325])
         np.testing.assert_array_equal(a[:,0,7],[.685,.915,.685,.915])
+
+    def test_differences(self):
+        from src.geometry_effects import differences
+        x = np.array([[0.,0.],[0.,1.],[1.,0.],[1.,1.]])
+        np.testing.assert_array_equal(differences(x),np.eye(2))
