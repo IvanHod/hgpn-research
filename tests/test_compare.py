@@ -8,7 +8,7 @@ class Comparison(unittest.TestCase):
         rng = np.random.default_rng(122)
         x = rng.normal(size=(5,14,14))
         y = np.arange(5)%4
-        for k in ('linear','mlp','cnn'):
+        for k in ('linear','mlp','mlp2','cnn'):
             p = init(k,123)
             _,grads = backward(k,p,x,y)
             for j,g in enumerate(grads):

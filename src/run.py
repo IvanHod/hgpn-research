@@ -52,7 +52,7 @@ def prepare(size, splits):
     return data
 
 
-def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, epochs=None, objective=loss_grad, predict=forward, lr=None):
+def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, epochs=None, objective=loss_grad, predict=forward, lr=None, epoch_cpu=None):
     x, y = data['train']
     vx, vy = data['val']
     rng = np.random.default_rng(seed if shuffle_seed is None else shuffle_seed)
@@ -78,6 +78,8 @@ def fit(layer, seed, data, *, shuffle_seed=None, snapshots=None, initial=None, e
         logits = predict(layer, params, vx)[0]
         val_ce = (np.logaddexp.reduce(logits, axis=1)-logits[np.arange(len(vy)),vy]).mean()
         history.append([epoch, np.mean(losses), val_ce, (logits.argmax(1)==vy).mean(), max(norms)])
+        if epoch_cpu is not None:
+            epoch_cpu.append(time.process_time()-start)
         if val_ce < best:
             best, chosen, checkpoint = val_ce, epoch, [p.copy() for p in params]
     if not np.isfinite(history).all():

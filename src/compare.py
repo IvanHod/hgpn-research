@@ -16,8 +16,9 @@ def init(kind, seed):
         return [rng.normal(0, np.sqrt(2/n), (n,m)), np.zeros(m)]
     if kind == 'linear':
         return affine(196,4)
-    if kind == 'mlp':
-        return affine(196,16) + affine(16,4)
+    if kind in ('mlp','mlp2'):
+        width = 2 if kind == 'mlp2' else 16
+        return affine(196,width) + affine(width,4)
     if kind == 'cnn':
         return affine(9,8) + affine(72,4)
     raise ValueError(kind)
