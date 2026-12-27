@@ -22,3 +22,10 @@ class Center(unittest.TestCase):
         a = decode([dict(geometry=['0123']*45)])
         self.assertEqual(a.shape,(1,3,3,5,4))
         np.testing.assert_array_equal(a[0,2,1,3],[0,1,2,3])
+
+    def test_signs(self):
+        from src.center_effects import contrasts
+        a = np.zeros((3,5))
+        a[0,4] = a[2,0] = 1
+        a[0,1] = a[2,3] = 1
+        self.assertEqual(contrasts(a),dict(rotation=0,shift75=0,near75=1,shift40=0,near40=-1))
