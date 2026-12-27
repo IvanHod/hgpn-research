@@ -42,7 +42,7 @@ def prototype(ds,images,safe):
     return dict(row,centers=m.tolist(),max_error=error)
 
 
-def trained(kind,seed,ds,images,safe):
+def trained(kind,seed,ds,images,safe,diagnose=None):
     if kind=='h1':
         layer,p = hierarchy.setup(1,seed)
         model = hierarchy
@@ -52,7 +52,10 @@ def trained(kind,seed,ds,images,safe):
     q,r = fit(layer,seed,ds,initial=p,objective=model.backward,predict=model.forward,
               shuffle_seed=17001,epochs=80,lr=.025)
     fn = compile_forward(layer,q) if kind=='h1' else lambda x: model.forward(layer,q,x)[0]
-    return compare.evaluate(kind,seed,q,fn,r,images,safe)
+    row = compare.evaluate(kind,seed,q,fn,r,images,safe)
+    if diagnose is not None:
+        row["geometry"] = diagnose(fn)
+    return row
 
 
 def main(tag):
