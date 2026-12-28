@@ -1,0 +1,58 @@
+"""OPENBLAS_NUM_THREADS=1 python -m src.shared_report shared [or shared_check]."""
+import sys
+import json
+import numpy as np
+from .shared_gamma import grid,shared
+from .focus_report import case,mac,out,save,audit
+
+
+def report(tag):
+    doc = json.loads((out/(tag+'.json')).read_text())
+    rows = doc['runs']
+    if tag=='shared':
+        old = json.loads((out/'mag_check.json').read_text())
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(old['runs'])
+    probes = audit(tag,36,doc)
+    save(tag+'_audit.json',probes)
+    summary = []
+    accuracy = {}
+    for w,o,k in grid+shared:
+        g = [r for r in rows if case(r)==(w,o,k)]
+        assert [r['seed'] for r in g]==[77,88,99]
+        a = np.array([100*r['full']['acc'] for r in g])
+        accuracy[k] = a
+        cm = np.sum([r['full']['cm'] for r in g],0)
+        base = k.split('_')[-1]
+        cost = mac(w,o,base)+24*w*o*(k!=base)+4*w*o*k.startswith(('mag_','shared_'))
+        model = k if o else 'single '+str(w)
+        item = dict(model=model,params=g[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
+                    shifts=100*np.mean([r[d]['acc'] for r in g for d in ('left','right','up','down')]),
+                    angle_arc=int(cm[1,2]+cm[2,1]))
+        for j in ('ce','train_cpu_s','us'):
+            item[j] = np.mean([r[j] for r in g])
+        if o:
+            p = [r for r in probes if r['kind']==k]
+            for j in ('entropy','effective','top'):
+                item[j] = np.mean([r[j] for r in p])
+            for j in ('reverse','remove'):
+                item[j] = 100*np.mean([r[j][1] for r in p])
+            if k.startswith('shared_'):
+                assert all(np.ptp(r['gamma'])==0 for r in p)
+                print(k,'gamma',np.round([r['gamma'][0] for r in p],3),
+                      'off',100*np.mean([r['without_gamma']['acc'] for r in p]),
+                      'perm',max(r['perm_max'] for r in p),
+                      'pair',np.round([r['pair_norm'] for r in p],2))
+        summary.append(item)
+        print(model,*np.round(list(item.values())[1:],3))
+    for k in ('set','ordered'):
+        for prefix in ('mag_','unit_',''):
+            print(k,'vs',prefix+k,accuracy['shared_'+k]-accuracy[prefix+k])
+    print('boundary',sum(r['epoch']==40 for r in rows),
+          'peak',max(max(h[-1] for h in r['history']) for r in rows))
+    save(tag+'_summary.json',summary)
+
+
+if __name__=='__main__':
+    report(sys.argv[1])

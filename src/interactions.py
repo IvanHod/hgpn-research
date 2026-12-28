@@ -14,6 +14,8 @@ def bank(seed,n):
 
 
 def setup(seed,width,outputs,mode):
+    shared = mode.startswith("shared_")
+    mode = mode.replace("shared_", "mag_", 1)
     radial = mode.startswith("mag_")
     mode = mode.replace("mag_", "unit_", 1)
     unit = mode.startswith("unit_")
@@ -21,6 +23,7 @@ def setup(seed,width,outputs,mode):
     assert not unit or mode in ("set","ordered")
     assert mode in ('single','mean','set','ordered','slot') and (mode=='single')==(outputs==0)
     layers,_ = h.setup(2 if outputs else 1,seed)
+    layers[-1].shared = shared
     layers[-1].unit = unit
     layers[-1].radial = radial
     q = bank(seed,width)
@@ -31,9 +34,11 @@ def setup(seed,width,outputs,mode):
         if mode=='slot':
             p.append(np.zeros((outputs,1,width)))
         elif mode!='mean':
-            params = np.zeros((outputs,6+int(radial)+(width if mode=='ordered' else 0)))
+            params = np.zeros((outputs,6+int(radial and not shared)+(width if mode=='ordered' else 0)))
             params[:,0] = .25
             p.append(params)
+            if shared:
+                p.append(np.zeros(1))
     rng = np.random.default_rng(seed+3000)
     p.extend([rng.normal(0,.2,(6*(outputs or 4*width),4)),np.zeros(4)])
     return layers,p
@@ -115,6 +120,9 @@ def forward(layers,p,x):
         fields = f.reshape(len(x),4,-1,49)
         r,probes = responses(fields,layers[1].fields(p[2])[1])
         params = p[4] if len(p)==7 else None
+        if layers[1].shared:
+            # Expand a single optimizer coordinate only for pairwise evaluation.
+            params = np.insert(p[4],6,p[5][0],axis=1)
         corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial)
         z = p[2]+1.2*sigmoid(p[3])*corr
         cache = fields,j,r,probes,params,corr,a
@@ -131,6 +139,9 @@ def backward(layers,p,x,y):
         s = sigmoid(p[3])
         du = (d*corr).sum(0)*1.2*s*(1-s)
         dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial)
+        if layers[1].shared:
+            dp = extra[0]
+            extra = [np.delete(dp,6,axis=1),dp[:,6].sum(keepdims=True)]
         df = dr@probes.transpose(0,2,1)
         dj = (dr.transpose(0,1,3,2)@fields).sum(0).transpose(1,0,2)
         dj = dj.reshape(-1,2,2,7,7).transpose(0,1,3,2,4).reshape(*p[2].shape,196)

@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -78,3 +78,17 @@ class Interactions(unittest.TestCase):
             c,a = m.aggregate(r,p[4],unit=True,radial=True)
             np.testing.assert_allclose(a[0,0],5/36)
             np.testing.assert_allclose(c[0,:,0],40/36)
+
+    def test_shared_gamma_gradient(self):
+        x = np.random.default_rng(38).random((4,14,14))
+        y = np.arange(4)
+        for kind in ('set','ordered'):
+            l,p = m.setup(77,8,16,'shared_'+kind)
+            h,q = m.setup(77,8,16,'mag_'+kind)
+            p[5][0] = .31
+            q[4][:,6] = .31
+            np.testing.assert_array_equal(m.forward(l,p,x)[0],m.forward(h,q,x)[0])
+            g = m.backward(l,p,x,y)[1]
+            d = m.backward(h,q,x,y)[1]
+            np.testing.assert_allclose(g[5][0],d[4][:,6].sum())
+            np.testing.assert_allclose(g[4],np.delete(d[4],6,axis=1))

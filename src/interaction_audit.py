@@ -24,7 +24,7 @@ def audit(tag,expected=24,doc=None):
         perm = np.random.default_rng(34).permutation(4*w)
         rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
         err = np.abs(m.aggregate(rp,params,unit=layers[1].unit,radial=layers[1].radial)[0]-corr).max()
-        if k in ('mean','set','unit_set','mag_set'):
+        if k in ('mean','set','unit_set','mag_set','shared_set'):
             assert err < 1e-10
         pair = np.repeat(p[0][:1],2,axis=0)
         pair[1,1] += np.pi
@@ -38,7 +38,7 @@ def audit(tag,expected=24,doc=None):
             assert residual < 1e-10
         rows.append(dict(width=w,kind=k,seed=s,perm_max=err,pair_norm=residual,
                          reverse=row['reverse'],remove=np.mean(row['removal'],0).tolist()))
-        if k.startswith('mag_'):
+        if k.startswith(('mag_','shared_')):
             disabled = params.copy()
             disabled[:,6] = 0
             fixed = m.aggregate(r,disabled,unit=True,radial=True)[0]
@@ -46,7 +46,7 @@ def audit(tag,expected=24,doc=None):
             logits = layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]
             rows[-1].update(gamma=params[:,6].tolist(),
                             without_gamma=metrics(y,logits.argmax(1)))
-        if tag.startswith(('focus','mag')):
+        if tag.startswith(('focus','mag','shared')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),
