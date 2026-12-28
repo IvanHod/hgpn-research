@@ -42,14 +42,16 @@ def prototype(ds,images,safe):
     return dict(row,centers=m.tolist(),max_error=error)
 
 
-def trained(kind,seed,ds,images,safe,diagnose=None):
+def trained(kind,seed,ds,images,safe,diagnose=None,transform=None):
     if kind=='h1':
         layer,p = hierarchy.setup(1,seed)
         model = hierarchy
     else:
         layer,p = kind,compare.init(kind,seed)
         model = compare
-    q,r = fit(layer,seed,ds,initial=p,objective=model.backward,predict=model.forward,
+    def objective(layer,p,x,y):
+        return model.backward(layer,p,transform(x) if transform is not None else x,y)
+    q,r = fit(layer,seed,ds,initial=p,objective=objective,predict=model.forward,
               shuffle_seed=17001,epochs=80,lr=.025)
     fn = compile_forward(layer,q) if kind=='h1' else lambda x: model.forward(layer,q,x)[0]
     row = compare.evaluate(kind,seed,q,fn,r,images,safe)
