@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -50,3 +50,17 @@ class Interactions(unittest.TestCase):
             np.testing.assert_allclose(c,m.aggregate(r,p,mask)[0])
             np.testing.assert_array_equal(a[0],a[1])
             self.assertGreater(np.linalg.norm(c-m.aggregate(r[:,:,::-1],b,mask)[0]),1.)
+
+    def test_unit_uses_raw_values_and_handles_zero(self):
+        r = np.random.default_rng(36).normal(size=(2,4,8,16,6))
+        r[:,0,0] = 0
+        beta = np.zeros((16,6))
+        np.testing.assert_allclose(m.aggregate(r,beta,unit=True)[0],m.aggregate(r,None)[0])
+        beta[:,0] = 1.
+        c,a = m.aggregate(r,beta,unit=True)
+        g = m.pullback(r,beta,a,c,np.ones_like(c),unit=True)[0].reshape(r.shape)
+        d = np.zeros_like(r)
+        d[:,0,0,:,0] = 1.
+        def f(t):
+            return m.aggregate(r+t*d,beta,unit=True)[0].sum()
+        np.testing.assert_allclose((f(1e-7)-f(-1e-7))/2e-7,(g*d).sum(),rtol=1e-6)

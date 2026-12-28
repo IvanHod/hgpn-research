@@ -14,8 +14,12 @@ def bank(seed,n):
 
 
 def setup(seed,width,outputs,mode):
+    unit = mode.startswith("unit_")
+    mode = mode.removeprefix("unit_")
+    assert not unit or mode in ("set","ordered")
     assert mode in ('single','mean','set','ordered','slot') and (mode=='single')==(outputs==0)
     layers,_ = h.setup(2 if outputs else 1,seed)
+    layers[-1].unit = unit
     q = bank(seed,width)
     p = [q,np.zeros_like(q)]
     if outputs:
@@ -40,7 +44,12 @@ def responses(fields,jac):
     return r.reshape(b,t,w,*jac.shape[:2]),probes
 
 
-def aggregate(r,params,keep=None):
+def direction(v):
+    length = np.sqrt(np.einsum('biod,biod->bio',v,v)+1e-6)[...,None]
+    return v/length,length
+
+
+def aggregate(r,params,keep=None,unit=False):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if params is None:
@@ -48,7 +57,8 @@ def aggregate(r,params,keep=None):
     elif params.ndim==3:
         score = np.broadcast_to(np.tile(params[:,0].T,(t,1)),(b,t*w,o)).copy()
     else:
-        score = np.einsum('biod,od->bio',v,params[:,:d])
+        key = direction(v)[0] if unit else v
+        score = np.einsum('biod,od->bio',key,params[:,:d])
         if params.shape[1]>d:
             score += np.tile(params[:,d:].T,(t,1))
     if keep is not None:
@@ -60,7 +70,7 @@ def aggregate(r,params,keep=None):
     return 4*np.einsum('bio,biod->bod',a,v),a
 
 
-def pullback(r,params,a,corr,dc):
+def pullback(r,params,a,corr,dc,unit=False):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     dv = 4*a[...,None]*dc[:,None]
@@ -70,10 +80,16 @@ def pullback(r,params,a,corr,dc):
         if params.ndim==3:
             db = ds.reshape(b,t,w,o).sum((0,1)).T
             return dv.reshape(b,t,w,o*d),[db[:,None,:]]
-        dp = np.einsum('bio,biod->od',ds,v)
+        key,length = direction(v) if unit else (v,None)
+        dp = np.einsum('bio,biod->od',ds,key)
         if params.shape[1]>d:
             dp = np.hstack((dp,ds.reshape(b,t,w,o).sum((0,1)).T))
-        dv += ds[...,None]*params[:,:d]
+        beta = params[:,:d]
+        if unit:
+            dot = np.einsum('biod,od->bio',key,beta)
+            dv += (ds[...,None]/length)*(beta-key*dot[...,None])
+        else:
+            dv += ds[...,None]*beta
         extra.append(dp)
     return dv.reshape(b,t,w,o*d),extra
 
@@ -88,7 +104,7 @@ def forward(layers,p,x):
         fields = f.reshape(len(x),4,-1,49)
         r,probes = responses(fields,layers[1].fields(p[2])[1])
         params = p[4] if len(p)==7 else None
-        corr,a = aggregate(r,params)
+        corr,a = aggregate(r,params,unit=layers[1].unit)
         z = p[2]+1.2*sigmoid(p[3])*corr
         cache = fields,j,r,probes,params,corr,a
     features = layers[-1].features(z).reshape(len(x),-1)
@@ -103,7 +119,7 @@ def backward(layers,p,x,y):
         fields,j,r,probes,params,corr,a = cache
         s = sigmoid(p[3])
         du = (d*corr).sum(0)*1.2*s*(1-s)
-        dr,extra = pullback(r,params,a,corr,d*1.2*s)
+        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit)
         df = dr@probes.transpose(0,2,1)
         dj = (dr.transpose(0,1,3,2)@fields).sum(0).transpose(1,0,2)
         dj = dj.reshape(-1,2,2,7,7).transpose(0,1,3,2,4).reshape(*p[2].shape,196)

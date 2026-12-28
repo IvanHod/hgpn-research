@@ -6,8 +6,9 @@ from .compare import dataset
 from .run import save, out, metrics
 
 
-def audit(tag,expected=24):
-    doc = json.loads((out/(tag+'.json')).read_text())
+def audit(tag,expected=24,doc=None):
+    if doc is None:
+        doc = json.loads((out/(tag+'.json')).read_text())
     assert len(doc['runs']) == expected
     x,y = dataset(doc['splits'])[1]['base']
     rows = []
@@ -22,8 +23,8 @@ def audit(tag,expected=24):
         r,params,corr = cache[2],cache[4],cache[5]
         perm = np.random.default_rng(34).permutation(4*w)
         rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
-        err = np.abs(m.aggregate(rp,params)[0]-corr).max()
-        if k in ('mean','set'):
+        err = np.abs(m.aggregate(rp,params,unit=layers[1].unit)[0]-corr).max()
+        if k in ('mean','set','unit_set'):
             assert err < 1e-10
         pair = np.repeat(p[0][:1],2,axis=0)
         pair[1,1] += np.pi
@@ -32,11 +33,17 @@ def audit(tag,expected=24):
         np.testing.assert_allclose(f.sum(2),0,atol=1e-12)
         v = m.responses(f,layers[1].fields(p[2])[1])[0]
         keep = np.arange(4*w)<2
-        residual = np.linalg.norm(m.aggregate(v,params,keep)[0])
+        residual = np.linalg.norm(m.aggregate(v,params,keep,unit=layers[1].unit)[0])
         if k == 'mean':
             assert residual < 1e-10
         rows.append(dict(width=w,kind=k,seed=s,perm_max=err,pair_norm=residual,
                          reverse=row['reverse'],remove=np.mean(row['removal'],0).tolist()))
+        if tag.startswith('focus'):
+            a = cache[-1]
+            entropy = -(a*np.log(a.clip(1e-300))).sum(1)
+            rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),
+                            top=a.max(1).mean(),top95=np.quantile(a.max(1),.95),
+                            entropy_by_output=entropy.mean(0).tolist())
         if tag.startswith('wide'):
             rows[-1]['outputs'] = o
             if k == 'ordered':
