@@ -1,0 +1,111 @@
+"""Individual ring+ interactions on window supports. All axes keep spatial identity."""
+import numpy as np
+from . import hierarchy as h
+from .tiles import split
+from .model import sigmoid, head_grad
+
+
+def bank(seed,n):
+    q = np.vstack([h.start('ring_center',seed+i*1000)[1][0]
+                   for i in range((n+3)//4)])[:n]
+    u = (np.arange(n)+.5)/n
+    q[:,5] = np.log(u/(1-u))
+    return q
+
+
+def setup(seed,width,outputs,mode):
+    assert mode in ('single','mean','set','ordered') and (mode=='single')==(outputs==0)
+    layers,_ = h.setup(2 if outputs else 1,seed)
+    q = bank(seed,width)
+    p = [q,np.zeros_like(q)]
+    if outputs:
+        q = bank(seed+1000,outputs)
+        p.extend([q,np.zeros_like(q)])
+        if mode!='mean':
+            params = np.zeros((outputs,6+(width if mode=='ordered' else 0)))
+            params[:,0] = .25
+            p.append(params)
+    rng = np.random.default_rng(seed+3000)
+    p.extend([rng.normal(0,.2,(6*(outputs or 4*width),4)),np.zeros(4)])
+    return layers,p
+
+
+def responses(fields,jac):
+    # B x tile x channel x output x coordinate
+    b,t,w,_ = fields.shape
+    probes = split(jac.reshape(-1,196)).transpose(1,2,0)
+    r = fields @ probes
+    return r.reshape(b,t,w,*jac.shape[:2]),probes
+
+
+def aggregate(r,params,keep=None):
+    b,t,w,o,d = r.shape
+    v = r.reshape(b,t*w,o,d)
+    if params is None:
+        score = np.zeros((b,t*w,o))
+    else:
+        score = np.einsum('biod,od->bio',v,params[:,:d])
+        if params.shape[1]>d:
+            score += np.tile(params[:,d:].T,(t,1))
+    if keep is not None:
+        if not np.any(keep):
+            raise ValueError('empty set')
+        score[:,~keep] = -np.inf
+    a = np.exp(score-score.max(1,keepdims=True))
+    a /= a.sum(1,keepdims=True)
+    return 4*np.einsum('bio,biod->bod',a,v),a
+
+
+def pullback(r,params,a,corr,dc):
+    b,t,w,o,d = r.shape
+    v = r.reshape(b,t*w,o,d)
+    dv = 4*a[...,None]*dc[:,None]
+    extra = []
+    if params is not None:
+        ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
+        dp = np.einsum('bio,biod->od',ds,v)
+        if params.shape[1]>d:
+            dp = np.hstack((dp,ds.reshape(b,t,w,o).sum((0,1)).T))
+        dv += ds[...,None]*params[:,:d]
+        extra.append(dp)
+    return dv.reshape(b,t,w,o*d),extra
+
+
+def forward(layers,p,x):
+    q,c = h.adapt(layers[0],p[0],p[1],split(x).reshape(-1,49))
+    if len(layers)==1:
+        z = q.reshape(len(x),-1,6)
+        cache = None
+    else:
+        f,j = layers[0].fields(q)
+        fields = f.reshape(len(x),4,-1,49)
+        r,probes = responses(fields,layers[1].fields(p[2])[1])
+        params = p[4] if len(p)==7 else None
+        corr,a = aggregate(r,params)
+        z = p[2]+1.2*sigmoid(p[3])*corr
+        cache = fields,j,r,probes,params,corr,a
+    features = layers[-1].features(z).reshape(len(x),-1)
+    return features@p[-2]+p[-1],(c,z,features,cache)
+
+
+def backward(layers,p,x,y):
+    logits,(c,z,features,cache) = forward(layers,p,x)
+    loss,delta,d = head_grad(layers[-1],p[-2],logits,z,features,y)
+    grads = [features.T@delta,delta.sum(0)]
+    if cache is not None:
+        fields,j,r,probes,params,corr,a = cache
+        s = sigmoid(p[3])
+        du = (d*corr).sum(0)*1.2*s*(1-s)
+        dr,extra = pullback(r,params,a,corr,d*1.2*s)
+        df = dr@probes.transpose(0,2,1)
+        dj = (dr.transpose(0,1,3,2)@fields).sum(0).transpose(1,0,2)
+        dj = dj.reshape(-1,2,2,7,7).transpose(0,1,3,2,4).reshape(*p[2].shape,196)
+        dq = d.sum(0)
+        for i in range(6):
+            u = p[2].astype(complex)
+            u[:,i] += 1e-20j
+            dq[:,i] += (dj*layers[1].fields(u)[1].imag/1e-20).sum((1,2))
+        grads = [dq,du]+extra+grads
+        d = np.einsum('bhdk,bhk->bhd',j,df.reshape(-1,fields.shape[2],49))
+    first,_ = h.vjp(layers[0],p[0],p[1],c,d.reshape(-1,*p[0].shape))
+    return loss,first+grads

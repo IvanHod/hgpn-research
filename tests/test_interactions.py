@@ -1,0 +1,41 @@
+import unittest
+import numpy as np
+from src import interactions as m
+from src.tiles import lift
+
+
+class Interactions(unittest.TestCase):
+    def test_products_and_legacy(self):
+        x = np.random.default_rng(1).normal(size=(3,14,14))
+        for mode,n in [('single',0),('mean',8)]:
+            l,p = m.setup(11,4,n,mode)
+            z,(_,_,_,cache) = m.forward(l,p,x)
+            np.testing.assert_allclose(z,m.h.forward(*m.h.setup(len(l),11),x)[0],atol=1e-11)
+            if cache:
+                f,_,r = cache[:3]
+                expected = lift(f)@l[1].fields(p[2])[1].reshape(48,196).T
+                np.testing.assert_allclose(r.reshape(3,16,48),expected,atol=1e-12)
+
+    def test_gradients(self):
+        rng = np.random.default_rng(24)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered')]:
+            l,p = m.setup(22,w,o,mode)
+            if len(p)==7:
+                p[4] += rng.normal(0,.1,p[4].shape)
+            for i,g in enumerate(m.backward(l,p,x,y)[1]):
+                v = rng.normal(size=g.shape)
+                def loss(e):
+                    q = p.copy()
+                    q[i] = p[i]+e*v
+                    return m.backward(l,q,x,y)[0]
+                self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
+
+    def test_opposites(self):
+        r = np.zeros((1,4,4,8,6))
+        r[0,0,:2,:,0] = np.array([[1.],[-1.]])
+        p = m.setup(11,4,8,'set')[1][4]
+        np.testing.assert_array_equal(m.aggregate(r,None)[0],0)
+        v = m.aggregate(r,p)[0]
+        self.assertTrue((v[...,0]>0).all())
+        np.testing.assert_allclose(v,m.aggregate(r[:,:,::-1],p)[0])
