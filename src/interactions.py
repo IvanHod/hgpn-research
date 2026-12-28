@@ -14,6 +14,9 @@ def bank(seed,n):
 
 
 def setup(seed,width,outputs,mode):
+    component = mode.split('_')[0]
+    if component in ('within','between'):
+        mode = 'spread_'+mode.split('_',1)[1]
     spread = mode.startswith("spread_")
     mode = mode.removeprefix("spread_")
     assert not spread or mode in ("set","ordered")
@@ -26,7 +29,7 @@ def setup(seed,width,outputs,mode):
     assert not unit or mode in ("set","ordered")
     assert mode in ('single','mean','set','ordered','slot') and (mode=='single')==(outputs==0)
     layers,_ = h.setup(2 if outputs else 1,seed)
-    layers[-1].spread = spread
+    layers[-1].spread = component if spread else False
     layers[-1].shared = shared
     layers[-1].unit = unit
     layers[-1].radial = radial
@@ -87,7 +90,7 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False):
     a /= a.sum(1,keepdims=True)
     mu = np.einsum('bio,biod->bod',a,v)
     if spread:
-        _,_,sigma = dispersion(v,a,mu)
+        _,_,_,sigma = component_stats(r,a,mu,spread)
         mu += gain*(sigma-1e-3)
     return 4*mu,a
 
@@ -96,6 +99,30 @@ def dispersion(v,a,mu):
     z = v-mu[:,None]
     var = np.einsum('bio,biod->bod',a,z*z)
     return z,var,np.sqrt(var+1e-6)
+
+
+def component_stats(r,a,mu,component):
+    """Return direct and score derivative factors, variance and smoothed SD."""
+    b,t,w,o,d = r.shape
+    v = r.reshape(b,t*w,o,d)
+    if component not in ('within','between'):
+        z,var,sigma = dispersion(v,a,mu)
+        return z,z*z,var,sigma
+    weights = a.reshape(b,t,w,o)
+    mass = weights.sum(2)[...,None]
+    local = np.einsum('btwo,btwod->btod',weights,r)
+    np.divide(local,mass,out=local,where=mass>0)
+    if component=='within':
+        z = (r-local[:,:,None]).reshape(v.shape)
+        score = z*z
+        var = np.einsum('bio,biod->bod',a,score)
+    else:
+        delta = local-mu[:,None]
+        var = (mass*delta**2).sum(1)
+        z = np.broadcast_to(delta[:,:,None],r.shape).reshape(v.shape)
+        # The local mean depends on the scores too.
+        score = z*(2*(v-mu[:,None])-z)
+    return z,score,var,np.sqrt(var+1e-6)
 
 
 def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False):
@@ -107,12 +134,12 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False):
         if spread:
             params,gain = params[:,:-d],params[:,-d:]
             mu = np.einsum('bio,biod->bod',a,v)
-            z,var,sigma = dispersion(v,a,mu)
+            z,score,var,sigma = component_stats(r,a,mu,spread)
             dgain = (4*dc*(sigma-1e-3)).sum(0)
             dv += dv*z*(gain/sigma)[:,None]
             # The centered squared residual also contributes through softmax.
-            ds = 4*a*np.einsum('biod,bod->bio',z,dc)
-            ds += 2*a*np.einsum('biod,bod->bio',z*z-var[:,None],dc*gain/sigma)
+            ds = 4*a*np.einsum('biod,bod->bio',v-mu[:,None],dc)
+            ds += 2*a*np.einsum('biod,bod->bio',score-var[:,None],dc*gain/sigma)
         else:
             ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
         if params.ndim==3:

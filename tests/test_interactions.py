@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -107,3 +107,23 @@ class Interactions(unittest.TestCase):
             x = np.random.default_rng(39).random((3,14,14))
             y = m.forward(*m.setup(77,8,16,kind),x)[0]
             np.testing.assert_allclose(m.forward(*m.setup(77,8,16,'spread_'+kind),x)[0],y)
+
+    def test_support_variance(self):
+        rng = np.random.default_rng(40)
+        r = rng.normal(size=(3,4,8,16,6))
+        beta = rng.normal(size=(16,6))
+        for keep in (None,np.arange(32)<17,np.arange(32)<1):
+            corr,a = m.aggregate(r,beta,keep)
+            parts = [m.component_stats(r,a,corr/4,k)[2] for k in ('within','between','spread')]
+            np.testing.assert_allclose(parts[0]+parts[1],parts[2],atol=1e-12)
+        p = np.ones((16,12))
+        p[:,:6] = 0
+        for same in (True,False):
+            v = np.zeros_like(r)
+            v[:,0,0] = 1
+            v[:,0 if same else 1,1] = -1
+            mask = np.isin(np.arange(32),[0,1 if same else 9])
+            for k in ('within','between'):
+                c = m.aggregate(v,p,mask,spread=k)[0]
+                expected = 4*(np.sqrt(1+1e-6)-.001) if (k=='within')==same else 0
+                np.testing.assert_allclose(c,expected,atol=1e-12)

@@ -2,6 +2,7 @@
 import sys
 import json
 import numpy as np
+from .support import cases as support_cases
 from .shared_gamma import grid,shared
 from .spread import controls,variants
 from .focus_report import case,mac,out,save,audit
@@ -12,6 +13,14 @@ def report(tag):
     rows = doc['runs']
     spread = tag.startswith('spread')
     cases = controls+variants if spread else grid+shared
+    support = tag.startswith('support')
+    if support:
+        cases = support_cases
+    if tag=='support':
+        old = json.loads((out/'spread_check.json').read_text())
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(r for r in old['runs'] if case(r) in cases)
     if tag=='spread':
         old = json.loads((out/'shared_check.json').read_text())
         for key in ('splits','safe','shuffle'):
@@ -36,6 +45,8 @@ def report(tag):
         cost = mac(w,o,base)+24*w*o*(k!=base)+4*w*o*k.startswith(('mag_','shared_'))
         if k.startswith('spread_'):
             cost = mac(w,o,base)+24*w*o+6*o
+        if k in ('within_set','between_set'):
+            cost = mac(w,o,base)+24*w*o+6*o+(24*w*o if k=='within_set' else 24*o)
         model = k if o else 'single '+str(w)
         item = dict(model=model,params=g[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in g for d in ('left','right','up','down')]),
@@ -48,7 +59,11 @@ def report(tag):
                 item[j] = np.mean([r[j] for r in p])
             for j in ('reverse','remove'):
                 item[j] = 100*np.mean([r[j][1] for r in p])
-            if k.startswith('spread_'):
+            if k.startswith(('spread_','within_','between_')):
+                if support:
+                    item['within_fraction'] = np.mean([r['within_fraction'] for r in p])
+                    if 'regrouped' in p[0]:
+                        item['regrouped'] = 100*np.mean([r['regrouped']['acc'] for r in p])
                 item['off'] = 100*np.mean([r['without_spread']['acc'] for r in p])
                 print(k,'perm',max(r['perm_max'] for r in p),
                       'equal pair',np.round([r['equal_pair'] for r in p],3))
@@ -60,7 +75,10 @@ def report(tag):
                       'pair',np.round([r['pair_norm'] for r in p],2))
         summary.append(item)
         print(model,*np.round(list(item.values())[1:],3))
-    for k in ('set','ordered'):
+    if support:
+        for k in ('within_set','between_set'):
+            print(k,'vs total',accuracy[k]-accuracy['spread_set'],'vs set',accuracy[k]-accuracy['set'])
+    for k in (() if support else ('set','ordered')):
         if spread:
             print(k,'spread delta',accuracy['spread_'+k]-accuracy[k])
             continue
