@@ -14,6 +14,9 @@ def bank(seed,n):
 
 
 def setup(seed,width,outputs,mode):
+    spread = mode.startswith("spread_")
+    mode = mode.removeprefix("spread_")
+    assert not spread or mode in ("set","ordered")
     shared = mode.startswith("shared_")
     mode = mode.replace("shared_", "mag_", 1)
     radial = mode.startswith("mag_")
@@ -23,6 +26,7 @@ def setup(seed,width,outputs,mode):
     assert not unit or mode in ("set","ordered")
     assert mode in ('single','mean','set','ordered','slot') and (mode=='single')==(outputs==0)
     layers,_ = h.setup(2 if outputs else 1,seed)
+    layers[-1].spread = spread
     layers[-1].shared = shared
     layers[-1].unit = unit
     layers[-1].radial = radial
@@ -34,7 +38,7 @@ def setup(seed,width,outputs,mode):
         if mode=='slot':
             p.append(np.zeros((outputs,1,width)))
         elif mode!='mean':
-            params = np.zeros((outputs,6+int(radial and not shared)+(width if mode=='ordered' else 0)))
+            params = np.zeros((outputs,6+6*spread+int(radial and not shared)+(width if mode=='ordered' else 0)))
             params[:,0] = .25
             p.append(params)
             if shared:
@@ -58,7 +62,7 @@ def direction(v):
     return v/length,length,sq
 
 
-def aggregate(r,params,keep=None,unit=False,radial=False):
+def aggregate(r,params,keep=None,unit=False,radial=False,spread=False):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if params is None:
@@ -66,6 +70,8 @@ def aggregate(r,params,keep=None,unit=False,radial=False):
     elif params.ndim==3:
         score = np.broadcast_to(np.tile(params[:,0].T,(t,1)),(b,t*w,o)).copy()
     else:
+        if spread:
+            params,gain = params[:,:-d],params[:,-d:]
         key,_,sq = direction(v) if unit else (v,None,None)
         score = np.einsum('biod,od->bio',key,params[:,:d])
         if radial:
@@ -79,16 +85,36 @@ def aggregate(r,params,keep=None,unit=False,radial=False):
         score[:,~keep] = -np.inf
     a = np.exp(score-score.max(1,keepdims=True))
     a /= a.sum(1,keepdims=True)
-    return 4*np.einsum('bio,biod->bod',a,v),a
+    mu = np.einsum('bio,biod->bod',a,v)
+    if spread:
+        _,_,sigma = dispersion(v,a,mu)
+        mu += gain*(sigma-1e-3)
+    return 4*mu,a
 
 
-def pullback(r,params,a,corr,dc,unit=False,radial=False):
+def dispersion(v,a,mu):
+    z = v-mu[:,None]
+    var = np.einsum('bio,biod->bod',a,z*z)
+    return z,var,np.sqrt(var+1e-6)
+
+
+def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     dv = 4*a[...,None]*dc[:,None]
     extra = []
     if params is not None:
-        ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
+        if spread:
+            params,gain = params[:,:-d],params[:,-d:]
+            mu = np.einsum('bio,biod->bod',a,v)
+            z,var,sigma = dispersion(v,a,mu)
+            dgain = (4*dc*(sigma-1e-3)).sum(0)
+            dv += dv*z*(gain/sigma)[:,None]
+            # The centered squared residual also contributes through softmax.
+            ds = 4*a*np.einsum('biod,bod->bio',z,dc)
+            ds += 2*a*np.einsum('biod,bod->bio',z*z-var[:,None],dc*gain/sigma)
+        else:
+            ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
         if params.ndim==3:
             db = ds.reshape(b,t,w,o).sum((0,1)).T
             return dv.reshape(b,t,w,o*d),[db[:,None,:]]
@@ -106,7 +132,7 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False):
             dv += (ds[...,None]/length)*(beta-key*dot[...,None])
         else:
             dv += ds[...,None]*beta
-        extra.append(dp)
+        extra.append(np.hstack((dp,dgain)) if spread else dp)
     return dv.reshape(b,t,w,o*d),extra
 
 
@@ -123,7 +149,7 @@ def forward(layers,p,x):
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
-        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial)
+        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread)
         z = p[2]+1.2*sigmoid(p[3])*corr
         cache = fields,j,r,probes,params,corr,a
     features = layers[-1].features(z).reshape(len(x),-1)
@@ -138,7 +164,7 @@ def backward(layers,p,x,y):
         fields,j,r,probes,params,corr,a = cache
         s = sigmoid(p[3])
         du = (d*corr).sum(0)*1.2*s*(1-s)
-        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial)
+        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread)
         if layers[1].shared:
             dp = extra[0]
             extra = [np.delete(dp,6,axis=1),dp[:,6].sum(keepdims=True)]

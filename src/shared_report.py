@@ -3,22 +3,30 @@ import sys
 import json
 import numpy as np
 from .shared_gamma import grid,shared
+from .spread import controls,variants
 from .focus_report import case,mac,out,save,audit
 
 
 def report(tag):
     doc = json.loads((out/(tag+'.json')).read_text())
     rows = doc['runs']
+    spread = tag.startswith('spread')
+    cases = controls+variants if spread else grid+shared
+    if tag=='spread':
+        old = json.loads((out/'shared_check.json').read_text())
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(r for r in old['runs'] if case(r) in controls)
     if tag=='shared':
         old = json.loads((out/'mag_check.json').read_text())
         for key in ('splits','safe','shuffle'):
             assert old[key]==doc[key]
         rows.extend(old['runs'])
-    probes = audit(tag,36,doc)
+    probes = audit(tag,3*len(cases),doc)
     save(tag+'_audit.json',probes)
     summary = []
     accuracy = {}
-    for w,o,k in grid+shared:
+    for w,o,k in cases:
         g = [r for r in rows if case(r)==(w,o,k)]
         assert [r['seed'] for r in g]==[77,88,99]
         a = np.array([100*r['full']['acc'] for r in g])
@@ -26,6 +34,8 @@ def report(tag):
         cm = np.sum([r['full']['cm'] for r in g],0)
         base = k.split('_')[-1]
         cost = mac(w,o,base)+24*w*o*(k!=base)+4*w*o*k.startswith(('mag_','shared_'))
+        if k.startswith('spread_'):
+            cost = mac(w,o,base)+24*w*o+6*o
         model = k if o else 'single '+str(w)
         item = dict(model=model,params=g[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in g for d in ('left','right','up','down')]),
@@ -38,6 +48,10 @@ def report(tag):
                 item[j] = np.mean([r[j] for r in p])
             for j in ('reverse','remove'):
                 item[j] = 100*np.mean([r[j][1] for r in p])
+            if k.startswith('spread_'):
+                item['off'] = 100*np.mean([r['without_spread']['acc'] for r in p])
+                print(k,'perm',max(r['perm_max'] for r in p),
+                      'equal pair',np.round([r['equal_pair'] for r in p],3))
             if k.startswith('shared_'):
                 assert all(np.ptp(r['gamma'])==0 for r in p)
                 print(k,'gamma',np.round([r['gamma'][0] for r in p],3),
@@ -47,6 +61,9 @@ def report(tag):
         summary.append(item)
         print(model,*np.round(list(item.values())[1:],3))
     for k in ('set','ordered'):
+        if spread:
+            print(k,'spread delta',accuracy['spread_'+k]-accuracy[k])
+            continue
         for prefix in ('mag_','unit_',''):
             print(k,'vs',prefix+k,accuracy['shared_'+k]-accuracy[prefix+k])
     print('boundary',sum(r['epoch']==40 for r in rows),

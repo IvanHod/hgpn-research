@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -92,3 +92,18 @@ class Interactions(unittest.TestCase):
             d = m.backward(h,q,x,y)[1]
             np.testing.assert_allclose(g[5][0],d[4][:,6].sum())
             np.testing.assert_allclose(g[4],np.delete(d[4],6,axis=1))
+
+    def test_spread_cancellation(self):
+        r = np.zeros((1,4,8,16,6))
+        r[0,0,:2,:,0] = np.array([[1.],[-1.]])
+        keep = np.arange(32)<2
+        p = np.zeros((16,12))
+        p[:,6] = 1
+        c = m.aggregate(r,p,keep,spread=True)[0]
+        np.testing.assert_allclose(c[...,0],4*(np.sqrt(1+1e-6)-1e-3))
+        np.testing.assert_array_equal(m.aggregate(0*r,p,keep,spread=True)[0],0)
+        np.testing.assert_array_equal(m.aggregate(r,p[:,:6],keep)[0],0)
+        for kind in ('set','ordered'):
+            x = np.random.default_rng(39).random((3,14,14))
+            y = m.forward(*m.setup(77,8,16,kind),x)[0]
+            np.testing.assert_allclose(m.forward(*m.setup(77,8,16,'spread_'+kind),x)[0],y)
