@@ -28,36 +28,37 @@ def probe(layers,p,x):
     return dict(reverse=change(r[:,:,::-1]),removal=removal)
 
 
-def main(tag):
+def main(tag,grid=None):
     base,seeds = CASES[tag]
     splits = [base+i for i in (1,2,3)]
     ds,images,safe = compare.dataset(splits)
     rows = []
     print(tag,safe.sum(),flush=True)
+    if grid is None:
+        grid = [(w,0 if mode=='single' else 8,mode) for w in (4,8)
+                for mode in ('single','mean','set','ordered')]
     with ProcessPoolExecutor(max_workers=3) as pool:
-        for w in (4,8):
-            for mode in ('single','mean','set','ordered'):
-                o = 0 if mode=='single' else 8
-                jobs = [pool.submit(train,s,w,o,mode,ds) for s in seeds]
-                g = []
-                for job in jobs:
-                    seed,_,_,_,p,r = job.result()
-                    layers = m.setup(seed,w,o,mode)[0]
-                    def fn(x):
-                        return m.forward(layers,p,x)[0]
-                    row = compare.evaluate(mode,seed,p,fn,r,images,safe)
-                    row.update(width=w,outputs=o,weights=[v.tolist() for v in p])
-                    if o:
-                        row.update(probe(layers,p,images['base'][0][:100]))
-                    g.append(row)
-                rows.extend(g)
-                a = 100*np.array([[r['full']['acc'],np.mean([r[d]['acc'] for d in
-                                 ('left','right','up','down')])] for r in g])
-                cm = np.sum([r['full']['cm'] for r in g],0)
-                print(w,o,mode,g[0]['params'],a.mean(0).round(3),a.std(0,ddof=1).round(2),
-                      np.mean([[r['ce'],r['train_cpu_s'],r['us']] for r in g],0).round(4),
-                      cm.sum(1)-cm.diagonal(),flush=True)
-                save(tag+'.json',dict(splits=splits,shuffle=17001,safe=int(safe.sum()),runs=rows))
+        for w,o,mode in grid:
+            jobs = [pool.submit(train,s,w,o,mode,ds) for s in seeds]
+            g = []
+            for job in jobs:
+                seed,_,_,_,p,r = job.result()
+                layers = m.setup(seed,w,o,mode)[0]
+                def fn(x):
+                    return m.forward(layers,p,x)[0]
+                row = compare.evaluate(mode,seed,p,fn,r,images,safe)
+                row.update(width=w,outputs=o,weights=[v.tolist() for v in p])
+                if o:
+                    row.update(probe(layers,p,images['base'][0][:100]))
+                g.append(row)
+            rows.extend(g)
+            a = 100*np.array([[r['full']['acc'],np.mean([r[d]['acc'] for d in
+                             ('left','right','up','down')])] for r in g])
+            cm = np.sum([r['full']['cm'] for r in g],0)
+            print(w,o,mode,g[0]['params'],a.mean(0).round(3),a.std(0,ddof=1).round(2),
+                  np.mean([[r['ce'],r['train_cpu_s'],r['us']] for r in g],0).round(4),
+                  cm.sum(1)-cm.diagonal(),flush=True)
+            save(tag+'.json',dict(splits=splits,shuffle=17001,safe=int(safe.sum()),runs=rows))
 
 
 if __name__=='__main__':

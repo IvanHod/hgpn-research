@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -39,3 +39,14 @@ class Interactions(unittest.TestCase):
         v = m.aggregate(r,p)[0]
         self.assertTrue((v[...,0]>0).all())
         np.testing.assert_allclose(v,m.aggregate(r[:,:,::-1],p)[0])
+
+    def test_slot_equals_ordered_zero_beta(self):
+        rng = np.random.default_rng(35)
+        r = rng.normal(size=(3,4,12,16,6))
+        b = rng.normal(size=(16,1,12))
+        p = np.hstack((np.zeros((16,6)),b[:,0]))
+        for mask in (None,np.arange(48)!=3):
+            c,a = m.aggregate(r,b,mask)
+            np.testing.assert_allclose(c,m.aggregate(r,p,mask)[0])
+            np.testing.assert_array_equal(a[0],a[1])
+            self.assertGreater(np.linalg.norm(c-m.aggregate(r[:,:,::-1],b,mask)[0]),1.)

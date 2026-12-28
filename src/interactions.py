@@ -14,14 +14,16 @@ def bank(seed,n):
 
 
 def setup(seed,width,outputs,mode):
-    assert mode in ('single','mean','set','ordered') and (mode=='single')==(outputs==0)
+    assert mode in ('single','mean','set','ordered','slot') and (mode=='single')==(outputs==0)
     layers,_ = h.setup(2 if outputs else 1,seed)
     q = bank(seed,width)
     p = [q,np.zeros_like(q)]
     if outputs:
         q = bank(seed+1000,outputs)
         p.extend([q,np.zeros_like(q)])
-        if mode!='mean':
+        if mode=='slot':
+            p.append(np.zeros((outputs,1,width)))
+        elif mode!='mean':
             params = np.zeros((outputs,6+(width if mode=='ordered' else 0)))
             params[:,0] = .25
             p.append(params)
@@ -43,6 +45,8 @@ def aggregate(r,params,keep=None):
     v = r.reshape(b,t*w,o,d)
     if params is None:
         score = np.zeros((b,t*w,o))
+    elif params.ndim==3:
+        score = np.broadcast_to(np.tile(params[:,0].T,(t,1)),(b,t*w,o)).copy()
     else:
         score = np.einsum('biod,od->bio',v,params[:,:d])
         if params.shape[1]>d:
@@ -63,6 +67,9 @@ def pullback(r,params,a,corr,dc):
     extra = []
     if params is not None:
         ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
+        if params.ndim==3:
+            db = ds.reshape(b,t,w,o).sum((0,1)).T
+            return dv.reshape(b,t,w,o*d),[db[:,None,:]]
         dp = np.einsum('bio,biod->od',ds,v)
         if params.shape[1]>d:
             dp = np.hstack((dp,ds.reshape(b,t,w,o).sum((0,1)).T))
