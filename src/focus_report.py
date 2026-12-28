@@ -2,7 +2,7 @@
 import sys
 import json
 import numpy as np
-from .concentration import controls,variants
+from .magnitude import controls,variants,extended
 from .interaction_audit import audit
 from .run import out,save
 from .width_report import mac
@@ -15,15 +15,22 @@ def case(r):
 def report(tag):
     doc = json.loads((out/(tag+'.json')).read_text())
     rows = doc['runs']
+    mag = tag.startswith('mag')
+    grid = controls+variants+(extended if mag else [])
+    if tag=='mag':
+        old = json.loads((out/'focus_check.json').read_text())
+        for j in ('shuffle','splits','safe'):
+            assert doc[j]==old[j]
+        rows.extend(old['runs'])
     if tag=='focus':
         old = json.loads((out/'wide_check.json').read_text())
         for j in ('shuffle','splits','safe'):
             assert doc[j]==old[j]
         rows.extend(r for r in old['runs'] if case(r) in controls)
-    probes = audit(tag,24,doc)
+    probes = audit(tag,3*len(grid),doc)
     save(tag+'_audit.json',probes)
     print('W mode params MAC acc SD shift CE train_s us angle_arc H effective top top95 reverse remove')
-    for w,o,k in controls+variants:
+    for w,o,k in grid:
         g = [r for r in rows if case(r)==(w,o,k)]
         assert [r['seed'] for r in g]==[77,88,99]
         a = np.array([100*r['full']['acc'] for r in g])
@@ -36,13 +43,22 @@ def report(tag):
             p = [r for r in probes if r['kind']==k]
             stats += [np.mean([r[j] for r in p]) for j in ('entropy','effective','top','top95')]
             stats += [100*np.mean([r[j][1] for r in p]) for j in ('reverse','remove')]
-        cost = mac(w,o,k.removeprefix('unit_'))+24*w*o*k.startswith('unit_')
+        base = k.removeprefix('unit_').removeprefix('mag_')
+        cost = mac(w,o,base)+24*w*o*(k!=base)+4*w*o*k.startswith('mag_')
         print(w,k,g[0]['params'],cost,*np.round(stats,3))
     for k in ('set','ordered'):
         def acc(mode):
             return np.array([r['full']['acc'] for r in rows if r['kind']==mode])
-        print(k,'delta',100*(acc('unit_'+k)-acc(k)))
-    for k in ('mean','unit_set','unit_ordered'):
+        if mag:
+            p = [r for r in probes if r['kind']=='mag_'+k]
+            gamma = np.array([r['gamma'] for r in p])
+            print(k,'vs unit',100*(acc('mag_'+k)-acc('unit_'+k)),
+                  'vs raw',100*(acc('mag_'+k)-acc(k)),
+                  'positive',int((gamma>0).sum()),'off',
+                  100*np.mean([r['without_gamma']['acc'] for r in p]))
+        else:
+            print(k,'delta',100*(acc('unit_'+k)-acc(k)))
+    for k in ['mean']+[v[2] for v in variants+(extended if mag else [])]:
         p = [r for r in probes if r['kind']==k]
         print(k,max(r['perm_max'] for r in p),[round(r['pair_norm'],4) for r in p])
     print('boundary',sum(r['epoch']==40 for r in rows),

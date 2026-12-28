@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -64,3 +64,17 @@ class Interactions(unittest.TestCase):
         def f(t):
             return m.aggregate(r+t*d,beta,unit=True)[0].sum()
         np.testing.assert_allclose((f(1e-7)-f(-1e-7))/2e-7,(g*d).sum(),rtol=1e-6)
+
+    def test_magnitude_score(self):
+        r = np.zeros((1,4,8,16,6))
+        r[0,0,0,:,0] = 2
+        for kind in ('set','ordered'):
+            l,p = m.setup(77,8,16,'mag_'+kind)
+            x = np.random.default_rng(37).random((3,14,14))
+            np.testing.assert_allclose(m.forward(l,p,x)[0],
+                m.forward(*m.setup(77,8,16,'unit_'+kind),x)[0])
+            p[4][:,0] = 0
+            p[4][:,6] = 1
+            c,a = m.aggregate(r,p[4],unit=True,radial=True)
+            np.testing.assert_allclose(a[0,0],5/36)
+            np.testing.assert_allclose(c[0,:,0],40/36)
