@@ -9,6 +9,11 @@ from .run import metrics,out,save
 
 def compare(tag):
     data = json.loads((out/(tag+'.json')).read_text())
+    spread = tag.startswith('spread')
+    if tag=='spread':
+        old = json.loads((out/'shared_check.json').read_text())
+        assert old['splits']==data['splits']
+        data['runs'].extend(r for r in old['runs'] if r['outputs']==16)
     if tag=='shared':
         old = json.loads((out/'mag_check.json').read_text())
         assert old['splits']==data['splits']
@@ -19,7 +24,8 @@ def compare(tag):
         changes = []
         for seed in (77,88,99):
             predictions = []
-            for prefix in ('mag_','shared_'):
+            prefixes = ('','spread_') if spread else ('mag_','shared_')
+            for prefix in prefixes:
                 k = prefix+kind
                 row, = [r for r in data['runs'] if r['seed']==seed and r['kind']==k]
                 layers = m.setup(seed,8,16,k)[0]
