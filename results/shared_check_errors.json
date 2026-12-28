@@ -1,0 +1,44 @@
+{
+  "set": {
+    "fixed_by_class": [
+      22,
+      81,
+      53,
+      6
+    ],
+    "lost_by_class": [
+      26,
+      59,
+      76,
+      13
+    ],
+    "fixed_all": 0,
+    "lost_all": 1,
+    "per_seed_net": [
+      -22,
+      -7,
+      17
+    ]
+  },
+  "ordered": {
+    "fixed_by_class": [
+      15,
+      76,
+      41,
+      4
+    ],
+    "lost_by_class": [
+      31,
+      48,
+      62,
+      7
+    ],
+    "fixed_all": 1,
+    "lost_all": 0,
+    "per_seed_net": [
+      -8,
+      -8,
+      4
+    ]
+  }
+}
