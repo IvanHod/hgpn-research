@@ -33,7 +33,9 @@ def groups(special,d):
 
 
 def setup(seed,width,outputs,mode):
-    intrinsic = mode=='intrinsic'
+    template = mode=='template'
+    descriptor_only = mode=='descriptor'
+    intrinsic = mode in ('intrinsic','template','descriptor')
     if intrinsic:
         mode = 'set'
     index = SPECIAL.get(mode,PAIRS.get(mode))
@@ -55,6 +57,7 @@ def setup(seed,width,outputs,mode):
     assert mode in ('single','mean','set','ordered','slot','localcoord','fullcoord','diagstart') and (mode=='single')==(outputs==0)
     layers,_ = h.setup(2 if outputs else 1,seed)
     layers[-1].intrinsic = intrinsic
+    layers[-1].template = template
     layers[-1].spread = component if spread else False
     layers[-1].shared = shared
     layers[-1].index_special = index
@@ -78,6 +81,8 @@ def setup(seed,width,outputs,mode):
         elif mode!='mean':
             params = np.zeros((outputs,6+8*intrinsic+6*spread*gain_count(component)+int(radial and not shared)+(width if mode=='ordered' else 0)))
             params[:,0] = .25
+            if descriptor_only:
+                params = np.zeros((outputs,8))
             p.append(params)
             if shared:
                 p.append(np.zeros(1))
@@ -151,7 +156,9 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         score = np.zeros((b,t*w,o))
     elif isinstance(params,tuple):
         beta,q = params
-        score = np.einsum('biod,od->bio',v,beta[:,:d])+descriptor(q)@beta[:,d:].T
+        score = descriptor(q)@beta[:,-8:].T
+        if beta.shape[1]>8:
+            score += np.einsum('biod,od->bio',v,beta[:,:d])
     elif special is not None:
         assert params.shape==(o,1+np.size(special),d)
         score = np.einsum('biok,ojk->bioj',v,params)
@@ -279,10 +286,12 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
             ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
         if isinstance(params,tuple):
             beta,q = params
-            dp = np.einsum('bio,biod->od',ds,v)
             dg = np.einsum('bio,bik->ok',ds,descriptor(q))
+            direct = descriptor(q,ds@beta[:,-8:])
+            if beta.shape[1]==8:
+                return dv.reshape(b,t,w,o*d),[dg,direct]
+            dp = np.einsum('bio,biod->od',ds,v)
             dv += ds[...,None]*beta[:,:d]
-            direct = descriptor(q,ds@beta[:,d:])
             return dv.reshape(b,t,w,o*d),[np.hstack((dp,dg)),direct]
         if params.ndim==3:
             db = ds.reshape(b,t,w,o).sum((0,1)).T
@@ -316,7 +325,8 @@ def forward(layers,p,x):
         r,probes = responses(fields,layers[1].fields(p[2])[1])
         params = p[4] if len(p)==7 else None
         if layers[1].intrinsic:
-            params = (p[4],q.reshape(len(x),-1,6))
+            source = np.broadcast_to(p[0],q.shape) if layers[1].template else q
+            params = (p[4],source.reshape(len(x),-1,6))
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
@@ -351,7 +361,10 @@ def backward(layers,p,x,y):
             direct = extra.pop()
         grads = [dq,du]+extra+grads
         d = np.einsum('bhdk,bhk->bhd',j,df.reshape(-1,fields.shape[2],49))
-        if layers[1].intrinsic:
+        if layers[1].intrinsic and not layers[1].template:
             d += direct.reshape(d.shape)
     first,_ = h.vjp(layers[0],p[0],p[1],c,d.reshape(-1,*p[0].shape))
+    if layers[-1].template:
+        # The descriptor bypasses adaptation and shares parameters across tiles.
+        first[0] += direct.reshape(-1,*p[0].shape).sum(0)
     return loss,first+grads

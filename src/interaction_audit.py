@@ -37,9 +37,9 @@ def audit(tag,expected=24,doc=None):
         if spatial:
             rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
             coords = m.centers(w)[perm]
-        perm_params = (params[0],params[1][:,perm]) if k=='intrinsic' else params
+        perm_params = (params[0],params[1][:,perm]) if layers[1].intrinsic else params
         err = np.abs(m.aggregate(rp,perm_params,coords=coords,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special)[0]-corr).max()
-        if grouped or cache[-1].ndim==4 or k in ('intrinsic','mean','set','unit_set','mag_set','shared_set','spread_set','pooled_set'):
+        if grouped or layers[1].intrinsic or cache[-1].ndim==4 or k in ('mean','set','unit_set','mag_set','shared_set','spread_set','pooled_set'):
             assert err < 1e-10
         pair = np.repeat(p[0][:1],2,axis=0)
         pair[1,1] += np.pi
@@ -49,7 +49,10 @@ def audit(tag,expected=24,doc=None):
         v = m.responses(f,layers[1].fields(p[2])[1])[0]
         keep = np.arange(4*w)<2
         pair_params = params
-        if k=='intrinsic':
+        if k=='template':
+            # Inject opposite adapted fields at slots 0 and 1, keeping their templates.
+            pair_params = (params[0],params[1][:1])
+        elif layers[1].intrinsic:
             qp = np.zeros((1,4*w,6))
             qp[0,:2] = pair
             pair_params = (params[0],qp)
@@ -91,7 +94,7 @@ def audit(tag,expected=24,doc=None):
             rows[-1].update(equal_pair=float(np.linalg.norm(pair-zero)),
                             without_spread=metrics(y,logits.argmax(1)),
                             gain_rms=np.sqrt(np.mean(params[:,-n:]**2,0)).tolist())
-        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord','heads','paired_heads','expand','identity')):
+        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord','heads','paired_heads','expand','identity','template')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),

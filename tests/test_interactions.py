@@ -258,3 +258,28 @@ class Interactions(unittest.TestCase):
         rp = r.reshape(4,32,32,6)[:,idx].reshape(r.shape)
         np.testing.assert_allclose(m.aggregate(rp,(beta,q[:,idx]))[0],corr,atol=1e-12)
         self.assertGreater(np.linalg.norm(m.aggregate(rp,(beta,q))[0]-corr),1e-4)
+
+    def test_descriptor_sources(self):
+        rng = np.random.default_rng(49)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        for k,ref in [('template','intrinsic'),('descriptor','mean')]:
+            l,p = m.setup(77,8,32,k)
+            h,b = m.setup(77,8,32,ref)
+            np.testing.assert_allclose(m.forward(l,p,x)[0],m.forward(h,b,x)[0],atol=1e-12)
+            p[4] += rng.normal(0,.25,p[4].shape)
+            _,(_,_,_,cache) = m.forward(l,p,x)
+            r,(beta,q),corr = cache[2],cache[4],cache[5]
+            if k=='template':
+                np.testing.assert_array_equal(q,np.tile(p[0],(4,4,1)))
+            else:
+                self.assertGreater(np.linalg.norm(q[0]-q[1]),1e-4)
+            idx = rng.permutation(32)
+            rp = r.reshape(4,32,32,6)[:,idx].reshape(r.shape)
+            np.testing.assert_allclose(m.aggregate(rp,(beta,q[:,idx]))[0],corr,atol=1e-12)
+            for i,g in enumerate(m.backward(l,p,x,y)[1]):
+                v = rng.normal(size=g.shape)
+                def loss(e):
+                    t = p.copy()
+                    t[i] = p[i]+e*v
+                    return m.backward(l,t,x,y)[0]
+                self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
