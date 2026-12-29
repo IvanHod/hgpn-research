@@ -17,6 +17,10 @@ def report(tag):
     doc = read(tag)
     sources = ('expand_check','identity_slot') if tag=='identity' else ('identity_base',)
     grid = controls+[(8,32,'slot'),(8,32,'intrinsic')]
+    if tag.startswith('template'):
+        from .template_scores import baseline,variants
+        grid = baseline+variants
+        sources = ('identity_base','identity_check') if tag=='template' else ('template_base',)
     for name in sources:
         old = read(name)
         for key in ('splits','safe','shuffle'):
@@ -38,7 +42,27 @@ def report(tag):
             pred = logits.argmax(1)
             assert metrics(y,pred)==row['full']
             correct.append(pred==y)
-            if k=='intrinsic':
+            if tag.startswith('template') and layers[-1].intrinsic:
+                r,(beta,q) = cache[2],cache[4]
+                item = dict(seed=row['seed'],kind=k)
+                if k=='template':
+                    # A trained template offset is constant per channel at inference.
+                    offsets = beta[:,6:]@m.descriptor(p[0]).T
+                    static = np.hstack((beta[:,:6],offsets))
+                    err = np.abs(m.aggregate(r,static)[0]-cache[5]).max()
+                    assert err < 1e-10
+                    item['ordered_error'] = err
+                    adapted = m.h.adapt(layers[0],p[0],p[1],m.split(x).reshape(-1,49))[0]
+                    alternate = adapted.reshape(q.shape)
+                else:
+                    alternate = np.tile(p[0],(len(x),4,1))
+                corr,weights = m.aggregate(r,(beta,alternate))
+                z = p[2]+1.2*m.sigmoid(p[3])*corr
+                alt = (layers[1].features(z).reshape(len(x),-1)@p[-2]+p[-1]).argmax(1)
+                item.update(swapped=metrics(y,alt),flip=(alt!=pred).mean(),
+                            tv=.5*np.abs(weights-cache[-1]).sum(1).mean())
+                ablation.append(item)
+            elif k=='intrinsic':
                 r,(beta,q) = cache[2],cache[4]
                 item = dict(seed=row['seed'])
                 for key,sl in [('no_descriptor',slice(6,None)),('no_projection_score',slice(0,6)),
@@ -54,7 +78,7 @@ def report(tag):
         hits[name] = h = np.stack(correct)
         a = 100*h.mean(1)
         cm = np.sum([r['full']['cm'] for r in group],0)
-        cost = mac(w,o,k)+(14*4*w*o if k=='intrinsic' else 0)
+        cost = mac(w,o,k)+4*w*o*{'intrinsic':14,'template':14,'descriptor':8}.get(k,0)
         item = dict(model=name,params=group[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in group for d in ('left','right','up','down')]),
                     angle_arc=int(cm[1,2]+cm[2,1]),errors=(cm.sum(1)-cm.diagonal()).tolist())
@@ -66,7 +90,7 @@ def report(tag):
                 item[j] = 100*np.mean([r[j][1] for r in g])
             item['effective'] = np.mean([r['effective'] for r in g])
         print(name,a.round(3),item['errors'])
-        if k in ('slot','intrinsic'):
+        if k in ('slot','intrinsic','template','descriptor'):
             for control,ref in hits.items():
                 if control==name:
                     continue
@@ -76,7 +100,11 @@ def report(tag):
                 item['vs_'+control] = dict(delta_pp=delta.tolist(),fixed=fixed.tolist(),lost=lost.tolist())
                 print('vs',control,delta.round(3),fixed,lost)
         summary.append(item)
-    for key in ('no_descriptor','no_projection_score','mismatch'):
+    if tag.startswith('template'):
+        for k in ('intrinsic','template','descriptor'):
+            g = [r for r in ablation if r['kind']==k]
+            print(k,'swapped, flip, TV',np.mean([[r['swapped']['acc'],r['flip'],r['tv']] for r in g],0))
+    for key in (() if tag.startswith('template') else ('no_descriptor','no_projection_score','mismatch')):
         print(key,100*np.mean([r[key]['acc'] for r in ablation]))
     print('boundary',sum(r['epoch']==40 for r in doc['runs']),
           'peak',max(max(h[-1] for h in r['history']) for r in doc['runs']))
