@@ -3,6 +3,8 @@ import sys
 import json
 import numpy as np
 from .contrast import cases as contrast_cases
+from .diagonal import new as diagonal_cases
+from .interactions import AXES
 from .joint import new
 from .support import cases as support_cases
 from .shared_gamma import grid,shared
@@ -23,6 +25,14 @@ def report(tag):
     contrast = tag.startswith('contrast')
     if contrast:
         cases = contrast_cases
+    diagonal = tag.startswith('diagonal')
+    if diagonal:
+        cases = contrast_cases+diagonal_cases
+    if tag=='diagonal':
+        old = json.loads((out/'contrast_check.json').read_text())
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(old['runs'])
     if tag=='contrast':
         old = json.loads((out/'joint_check.json').read_text())
         for key in ('splits','safe','shuffle'):
@@ -67,8 +77,9 @@ def report(tag):
         if k in ('tied_set','dual_set','pooled_set'):
             # Two component calls, each computes its own local means for grouped models.
             cost = mac(w,o,base)+12*o+(48*w*o if k=='pooled_set' else 72*w*o+24*o)
-        if k in ('signed_set','unsigned_set'):
-            cost = mac(w,o,base)+56*w*o+12*o
+        component = k.split('_')[0]
+        if component in AXES:
+            cost = mac(w,o,base)+len(AXES[component])*(28*w*o+6*o)
         model = k if o else 'single '+str(w)
         item = dict(model=model,params=g[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in g for d in ('left','right','up','down')]),
@@ -81,7 +92,7 @@ def report(tag):
                 item[j] = np.mean([r[j] for r in p])
             for j in ('reverse','remove'):
                 item[j] = 100*np.mean([r[j][1] for r in p])
-            if k.startswith(('spread_','within_','between_','dual_','tied_','pooled_','signed_','unsigned_')):
+            if component in AXES or k.startswith(('spread_','within_','between_','dual_','tied_','pooled_','signed_','unsigned_')):
                 if support:
                     item['within_fraction'] = np.mean([r['within_fraction'] for r in p])
                     if 'regrouped' in p[0]:
@@ -106,7 +117,10 @@ def report(tag):
     if contrast:
         for k in ('unsigned_set','dual_set','pooled_set','set','ordered'):
             print('signed vs',k,accuracy['signed_set']-accuracy[k])
-    for k in (() if support or contrast else ('set','ordered')):
+    if diagonal:
+        for k in ('xd_set','yd_set','diag_set','xyd_set'):
+            print(k,'vs xy',accuracy[k]-accuracy['signed_set'])
+    for k in (() if support or contrast or diagonal else ('set','ordered')):
         if spread:
             print(k,'spread delta',accuracy['spread_'+k]-accuracy[k])
             continue

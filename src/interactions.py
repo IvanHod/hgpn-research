@@ -13,9 +13,16 @@ def bank(seed,n):
     return q
 
 
+AXES = {'signed':'xy','unsigned':'xy','xd':'xd','yd':'yd','xyd':'xyd','diag':'d'}
+
+
+def coordinate(xy,axis):
+    return 2*xy[:,0]*xy[:,1] if axis=='d' else xy[:,int(axis=='y')]
+
+
 def setup(seed,width,outputs,mode):
     component = mode.split('_')[0]
-    if component in ('within','between','tied','dual','pooled','signed','unsigned'):
+    if component in AXES or component in ('within','between','tied','dual','pooled'):
         mode = 'spread_'+mode.split('_',1)[1]
     spread = mode.startswith("spread_")
     mode = mode.removeprefix("spread_")
@@ -66,7 +73,9 @@ def direction(v):
 
 
 def gain_count(component):
-    return 2 if component in ('dual','pooled','signed','unsigned') else 1
+    if component in AXES:
+        return len(AXES[component])
+    return 2 if component in ('dual','pooled') else 1
 
 
 def centers(width):
@@ -84,8 +93,8 @@ def contrast(v,a,coord,unsigned):
 
 
 def terms(component,gains):
-    if component in ('signed','unsigned'):
-        return [('x',gains[:,:6]),('y',gains[:,6:])]
+    if component in AXES:
+        return [(axis,gains[:,6*i:6*i+6]) for i,axis in enumerate(AXES[component])]
     if component in ('dual','tied'):
         return [('within',gains[:,:6]),('between',gains[:,-6:])]
     if component=='pooled':
@@ -121,10 +130,10 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
     if spread:
         correction = 0
         for component,gain in terms(spread,gains):
-            if component in ('x','y'):
+            if component in ('x','y','d'):
                 if coords is None:
                     coords = centers(w)
-                coord = coords[:,int(component=='y')]
+                coord = coordinate(coords,component)
                 value = contrast(v,a,coord,spread=='unsigned')[2]
                 correction = correction+gain*value
                 continue
@@ -181,8 +190,8 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False):
             gradients = []
             base = dv
             for component,gain in terms(spread,gains):
-                if component in ('x','y'):
-                    coord = centers(w)[:,int(component=='y')]
+                if component in ('x','y','d'):
+                    coord = coordinate(centers(w),component)
                     offset,cov,value,slope = contrast(v,a,coord,spread=='unsigned')
                     gradients.append((4*dc*value).sum(0))
                     factor = gain*slope

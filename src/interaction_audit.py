@@ -23,7 +23,7 @@ def audit(tag,expected=24,doc=None):
         r,params,corr = cache[2],cache[4],cache[5]
         perm = np.random.default_rng(34).permutation(4*w)
         rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
-        spatial = k in ('signed_set','unsigned_set')
+        spatial = layers[1].spread in m.AXES
         grouped = spatial or k in ('within_set','between_set','tied_set','dual_set')
         if grouped:
             # Random reassignment changes support labels. Separately permute
@@ -85,7 +85,7 @@ def audit(tag,expected=24,doc=None):
             rows[-1].update(equal_pair=float(np.linalg.norm(pair-zero)),
                             without_spread=metrics(y,logits.argmax(1)),
                             gain_rms=np.sqrt(np.mean(params[:,-n:]**2,0)).tolist())
-        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast')):
+        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),

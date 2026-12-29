@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set'),(8,16,'tied_set'),(8,16,'dual_set'),(8,16,'pooled_set'),(8,16,'signed_set'),(8,16,'unsigned_set')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set'),(8,16,'tied_set'),(8,16,'dual_set'),(8,16,'pooled_set'),(8,16,'signed_set'),(8,16,'unsigned_set'),(8,16,'xd_set'),(8,16,'yd_set'),(8,16,'diag_set'),(8,16,'xyd_set')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -156,3 +156,16 @@ class Interactions(unittest.TestCase):
             np.testing.assert_allclose(reflected,-c if kind=='signed' else c)
             rp = r.reshape(1,32,16,6)[:,perm].reshape(r.shape)
             np.testing.assert_allclose(m.aggregate(rp,p,keep[perm],spread=kind,coords=xy[perm])[0],c)
+
+    def test_checkerboard(self):
+        xy = m.centers(8)
+        d = m.coordinate(xy,'d')
+        r = np.broadcast_to(d.reshape(1,4,8,1,1),(1,4,8,16,6))
+        for mode in ('signed','xd','yd','diag','xyd'):
+            p = np.ones((16,6+6*m.gain_count(mode)))
+            p[:,:6] = 0
+            c = m.aggregate(r,p,spread=mode)[0]
+            np.testing.assert_allclose(c,0 if mode=='signed' else 1.)
+            perm = np.random.default_rng(43).permutation(32)
+            rp = r.reshape(1,32,16,6)[:,perm].reshape(r.shape)
+            np.testing.assert_allclose(m.aggregate(rp,p,spread=mode,coords=xy[perm])[0],c)
