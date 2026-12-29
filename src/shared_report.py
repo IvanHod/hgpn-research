@@ -6,6 +6,7 @@ from .contrast import cases as contrast_cases
 from .diagonal import new as diagonal_cases
 from .interactions import AXES
 from .coordinate import cases as coord_cases
+from .specialize import cases as head_cases,SPECIAL
 from .joint import new
 from .support import cases as support_cases
 from .shared_gamma import grid,shared
@@ -32,6 +33,14 @@ def report(tag):
     coord = tag.startswith('coord')
     if coord:
         cases = coord_cases
+    heads = tag.startswith('heads')
+    if heads:
+        cases = head_cases
+    if tag=='heads':
+        old = json.loads((out/'coord_check.json').read_text())
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(r for r in old['runs'] if case(r) in cases)
     if tag=='coord':
         old = json.loads((out/'diagonal_check.json').read_text())
         for key in ('splits','safe','shuffle'):
@@ -91,6 +100,8 @@ def report(tag):
             cost = mac(w,o,base)+len(AXES[component])*(28*w*o+6*o)
         if k in ('fullcoord','diagstart'):
             cost = mac(w,o,'mean')+144*w*o
+        if k in SPECIAL:
+            cost = mac(w,o,'mean')+48*w*o
         model = k if o else 'single '+str(w)
         item = dict(model=model,params=g[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in g for d in ('left','right','up','down')]),
@@ -139,7 +150,10 @@ def report(tag):
     if coord:
         for k in ('localcoord','fullcoord','diagstart'):
             print(k,'vs set',accuracy[k]-accuracy['set'],'vs ordered',accuracy[k]-accuracy['ordered'])
-    for k in (() if support or contrast or diagonal or coord else ('set','ordered')):
+    if heads:
+        for k in ('set','freqhead','anglehead','localcoord','fullcoord'):
+            print('phase vs',k,accuracy['phasehead']-accuracy[k])
+    for k in (() if support or contrast or diagonal or coord or heads else ('set','ordered')):
         if spread:
             print(k,'spread delta',accuracy['spread_'+k]-accuracy[k])
             continue

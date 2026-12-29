@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set'),(8,16,'tied_set'),(8,16,'dual_set'),(8,16,'pooled_set'),(8,16,'signed_set'),(8,16,'unsigned_set'),(8,16,'xd_set'),(8,16,'yd_set'),(8,16,'diag_set'),(8,16,'xyd_set'),(8,16,'localcoord'),(8,16,'fullcoord')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set'),(8,16,'tied_set'),(8,16,'dual_set'),(8,16,'pooled_set'),(8,16,'signed_set'),(8,16,'unsigned_set'),(8,16,'xd_set'),(8,16,'yd_set'),(8,16,'diag_set'),(8,16,'xyd_set'),(8,16,'localcoord'),(8,16,'fullcoord')]+[(8,16,k) for k in m.SPECIAL]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -186,3 +186,18 @@ class Interactions(unittest.TestCase):
             def logits(mode):
                 return m.forward(*m.setup(77,8,16,mode),x)[0]
             np.testing.assert_allclose(logits(left),logits(right),atol=1e-12)
+
+    def test_specialized_heads(self):
+        rng = np.random.default_rng(45)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        for k,j in m.SPECIAL.items():
+            l,p = m.setup(77,8,16,k)
+            h,q = m.setup(77,8,16,'fullcoord')
+            np.testing.assert_allclose(m.forward(l,p,x)[0],m.forward(h,q,x)[0],atol=1e-12)
+            p[4] += rng.normal(0,.1,p[4].shape)
+            q[4] = p[4][:,(np.arange(6)==j).astype(int)]
+            a,g = m.backward(l,p,x,y)
+            b,d = m.backward(h,q,x,y)
+            self.assertAlmostEqual(a,b,places=12)
+            np.testing.assert_allclose(g[4][:,0],d[4][:,np.arange(6)!=j].sum(1),atol=1e-11)
+            np.testing.assert_allclose(g[4][:,1],d[4][:,j],atol=1e-11)

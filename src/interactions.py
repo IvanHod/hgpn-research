@@ -20,7 +20,13 @@ def coordinate(xy,axis):
     return 2*xy[:,0]*xy[:,1] if axis=='d' else xy[:,int(axis=='y')]
 
 
+SPECIAL = {'phasehead':1,'freqhead':4,'anglehead':5}
+
+
 def setup(seed,width,outputs,mode):
+    index = SPECIAL.get(mode)
+    if index is not None:
+        mode = 'fullcoord'
     component = mode.split('_')[0]
     if component in AXES or component in ('within','between','tied','dual','pooled'):
         mode = 'spread_'+mode.split('_',1)[1]
@@ -38,6 +44,7 @@ def setup(seed,width,outputs,mode):
     layers,_ = h.setup(2 if outputs else 1,seed)
     layers[-1].spread = component if spread else False
     layers[-1].shared = shared
+    layers[-1].index_special = index
     layers[-1].unit = unit
     layers[-1].radial = radial
     q = bank(seed,width)
@@ -47,7 +54,7 @@ def setup(seed,width,outputs,mode):
         p.extend([q,np.zeros_like(q)])
         if mode in ('localcoord','fullcoord','diagstart'):
             # Output, target parameter, source projection (singleton for local).
-            beta = np.zeros((outputs,6,1 if mode=='localcoord' else 6))
+            beta = np.zeros((outputs,2 if index is not None else 6,1 if mode=='localcoord' else 6))
             if mode=='fullcoord':
                 beta[:,:,0] = .25  # reproduce shared set scores
             else:
@@ -110,11 +117,14 @@ def terms(component,gains):
     return [(component,gains)]
 
 
-def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None):
+def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if params is None:
         score = np.zeros((b,t*w,o))
+    elif special is not None:
+        assert params.shape==(o,2,d)
+        score = np.einsum('biok,ojk->bioj',v,params)
     elif params.ndim==3 and params.shape[1]==d:
         if params.shape[2]==1:
             score = v*params[:,:,0]
@@ -139,6 +149,8 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         score[:,~keep] = -np.inf
     a = np.exp(score-score.max(1,keepdims=True))
     a /= a.sum(1,keepdims=True)
+    if special is not None:
+        a = a[..., (np.arange(d)==special).astype(int)]
     if a.ndim==4:
         return 4*(a*v).sum(1),a
     mu = np.einsum('bio,biod->bod',a,v)
@@ -191,12 +203,16 @@ def component_stats(r,a,mu,component):
     return z,score,var,np.sqrt(var+1e-6)
 
 
-def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False):
+def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if a.ndim==4:
         dv = 4*a*dc[:,None]
         ds = dv*(v-corr[:,None]/4)
+        if special is not None:
+            # Sum the five shared logit derivatives before the optimizer step.
+            other = ds[...,np.arange(d)!=special].sum(-1)
+            ds = np.stack((other,ds[...,special]),axis=-1)
         if params.shape[2]==1:
             dp = (ds*v).sum((0,1))[...,None]
             dv += ds*params[:,:,0]
@@ -265,7 +281,7 @@ def forward(layers,p,x):
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
-        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread)
+        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special)
         z = p[2]+1.2*sigmoid(p[3])*corr
         cache = fields,j,r,probes,params,corr,a
     features = layers[-1].features(z).reshape(len(x),-1)
@@ -280,7 +296,7 @@ def backward(layers,p,x,y):
         fields,j,r,probes,params,corr,a = cache
         s = sigmoid(p[3])
         du = (d*corr).sum(0)*1.2*s*(1-s)
-        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread)
+        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special)
         if layers[1].shared:
             dp = extra[0]
             extra = [np.delete(dp,6,axis=1),dp[:,6].sum(keepdims=True)]
