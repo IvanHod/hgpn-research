@@ -1,0 +1,88 @@
+"""OPENBLAS_NUM_THREADS=1 python -m src.identity_report identity [or identity_check]."""
+import json
+import sys
+import numpy as np
+from . import interactions as m
+from .identity import controls
+from .compare import dataset
+from .focus_report import audit,case,mac,out,save
+from .run import metrics
+
+
+def read(tag):
+    return json.loads((out/(tag+'.json')).read_text())
+
+
+def report(tag):
+    doc = read(tag)
+    sources = ('expand_check','identity_slot') if tag=='identity' else ('identity_base',)
+    grid = controls+[(8,32,'slot'),(8,32,'intrinsic')]
+    for name in sources:
+        old = read(name)
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        doc['runs'].extend(r for r in old['runs'] if case(r) in grid)
+    probes = audit(tag,len(grid)*3,doc)
+    save(tag+'_audit.json',probes)
+    x,y = dataset(doc['splits'])[1]['base']
+    summary,hits,ablation = [],{},[]
+    for w,o,k in grid:
+        group = [r for r in doc['runs'] if case(r)==(w,o,k)]
+        assert [r['seed'] for r in group]==[77,88,99]
+        name = k if o else k+str(w)
+        correct = []
+        for row in group:
+            layers = m.setup(row['seed'],w,o,k)[0]
+            p = list(map(np.asarray,row['weights']))
+            logits,(_,_,_,cache) = m.forward(layers,p,x)
+            pred = logits.argmax(1)
+            assert metrics(y,pred)==row['full']
+            correct.append(pred==y)
+            if k=='intrinsic':
+                r,(beta,q) = cache[2],cache[4]
+                item = dict(seed=row['seed'])
+                for key,sl in [('no_descriptor',slice(6,None)),('no_projection_score',slice(0,6)),
+                               ('mismatch',slice(0,0))]:
+                    b = beta.copy()
+                    b[:,sl] = 0
+                    coords = q[:,::-1] if key=='mismatch' else q
+                    corr = m.aggregate(r,(b,coords))[0]
+                    z = p[2]+1.2*m.sigmoid(p[3])*corr
+                    alt = (layers[1].features(z).reshape(len(x),-1)@p[-2]+p[-1]).argmax(1)
+                    item[key] = metrics(y,alt)
+                ablation.append(item)
+        hits[name] = h = np.stack(correct)
+        a = 100*h.mean(1)
+        cm = np.sum([r['full']['cm'] for r in group],0)
+        cost = mac(w,o,k)+(14*4*w*o if k=='intrinsic' else 0)
+        item = dict(model=name,params=group[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
+                    shifts=100*np.mean([r[d]['acc'] for r in group for d in ('left','right','up','down')]),
+                    angle_arc=int(cm[1,2]+cm[2,1]),errors=(cm.sum(1)-cm.diagonal()).tolist())
+        for j in ('ce','train_cpu_s','us'):
+            item[j] = np.mean([r[j] for r in group])
+        if o:
+            g = [r for r in probes if r['kind']==k]
+            for j in ('reverse','remove'):
+                item[j] = 100*np.mean([r[j][1] for r in g])
+            item['effective'] = np.mean([r['effective'] for r in g])
+        print(name,a.round(3),item['errors'])
+        if k in ('slot','intrinsic'):
+            for control,ref in hits.items():
+                if control==name:
+                    continue
+                fixed = np.bincount(y,weights=(h & ~ref).sum(0),minlength=4).astype(int)
+                lost = np.bincount(y,weights=(ref & ~h).sum(0),minlength=4).astype(int)
+                delta = 100*(h.mean(1)-ref.mean(1))
+                item['vs_'+control] = dict(delta_pp=delta.tolist(),fixed=fixed.tolist(),lost=lost.tolist())
+                print('vs',control,delta.round(3),fixed,lost)
+        summary.append(item)
+    for key in ('no_descriptor','no_projection_score','mismatch'):
+        print(key,100*np.mean([r[key]['acc'] for r in ablation]))
+    print('boundary',sum(r['epoch']==40 for r in doc['runs']),
+          'peak',max(max(h[-1] for h in r['history']) for r in doc['runs']))
+    save(tag+'_summary.json',summary)
+    save(tag+'_ablate.json',ablation)
+
+
+if __name__=='__main__':
+    report(sys.argv[1])
