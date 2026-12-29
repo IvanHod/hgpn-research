@@ -35,7 +35,9 @@ def groups(special,d):
 def setup(seed,width,outputs,mode):
     template = mode=='template'
     descriptor_only = mode=='descriptor'
-    delta_score = mode=='delta'
+    paired = mode in ('dualchange','dualstate')
+    changes = mode=='dualchange'
+    delta_score = paired or mode=='delta'
     intrinsic = delta_score or mode in ('intrinsic','template','descriptor')
     if intrinsic:
         mode = 'set'
@@ -60,6 +62,7 @@ def setup(seed,width,outputs,mode):
     layers[-1].intrinsic = intrinsic
     layers[-1].template = template
     layers[-1].delta_score = delta_score
+    layers[-1].changes = changes
     layers[-1].spread = component if spread else False
     layers[-1].shared = shared
     layers[-1].index_special = index
@@ -81,7 +84,7 @@ def setup(seed,width,outputs,mode):
         elif mode=='slot':
             p.append(np.zeros((outputs,1,width)))
         elif mode!='mean':
-            params = np.zeros((outputs,6+8*intrinsic+6*spread*gain_count(component)+int(radial and not shared)+(width if mode=='ordered' else 0)))
+            params = np.zeros((outputs,6+8*paired+8*intrinsic+6*spread*gain_count(component)+int(radial and not shared)+(width if mode=='ordered' else 0)))
             params[:,0] = .25
             if descriptor_only:
                 params = np.zeros((outputs,8))
@@ -156,6 +159,24 @@ def descriptor(q,grad=None):
                      .95*k*w*(1-w),l*f*(1-f),2*np.pi*(n*u-m*v)*b*(1-b)),axis=-1)
 
 
+def score_descriptor(q,beta,grad=None):
+    if beta.shape[1]!=22:
+        return descriptor(q,grad)
+    # Paired weights act on adapted and template coordinates, in that order.
+    adapted,base = np.split(q,2,axis=-1)
+    if grad is None:
+        return np.concatenate((descriptor(adapted),descriptor(base)),axis=-1)
+    return np.concatenate((descriptor(adapted,grad[...,:8]),
+                           descriptor(base,grad[...,8:])),axis=-1)
+
+
+def state_weights(beta):
+    # B*D(q0) + C*(D(q)-D(q0)) = C*D(q) + (B-C)*D(q0).
+    out = beta.copy()
+    out[:,14:] -= beta[:,6:14]
+    return out
+
+
 def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
@@ -163,7 +184,7 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         score = np.zeros((b,t*w,o))
     elif isinstance(params,tuple):
         beta,q = params
-        score = descriptor(q)@beta[:,-8:].T
+        score = score_descriptor(q,beta)@beta[:,6 if beta.shape[1]>8 else 0:].T
         if beta.shape[1]>8:
             score += np.einsum('biod,od->bio',v,beta[:,:d])
     elif special is not None:
@@ -293,8 +314,8 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
             ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
         if isinstance(params,tuple):
             beta,q = params
-            dg = np.einsum('bio,bik->ok',ds,descriptor(q))
-            direct = descriptor(q,ds@beta[:,-8:])
+            dg = np.einsum('bio,bik->ok',ds,score_descriptor(q,beta))
+            direct = score_descriptor(q,beta,ds@beta[:,6 if beta.shape[1]>8 else 0:])
             if beta.shape[1]==8:
                 return dv.reshape(b,t,w,o*d),[dg,direct]
             dp = np.einsum('bio,biod->od',ds,v)
@@ -335,7 +356,7 @@ def forward(layers,p,x):
             source = np.broadcast_to(p[0],q.shape) if layers[1].template else q
             if layers[1].delta_score:
                 source = np.concatenate((q,np.broadcast_to(p[0],q.shape)),axis=-1)
-            params = (p[4],source.reshape(len(x),-1,source.shape[-1]))
+            params = (state_weights(p[4]) if layers[1].changes else p[4],source.reshape(len(x),-1,source.shape[-1]))
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
@@ -368,6 +389,8 @@ def backward(layers,p,x,y):
             dq[:,i] += (dj*layers[1].fields(u)[1].imag/1e-20).sum((1,2))
         if layers[1].intrinsic:
             direct = extra.pop()
+            if layers[1].changes:
+                extra[0][:,6:14] -= extra[0][:,14:]
             if layers[1].delta_score:
                 direct,base_grad = np.split(direct,2,axis=-1)
         grads = [dq,du]+extra+grads

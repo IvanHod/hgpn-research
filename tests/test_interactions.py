@@ -311,3 +311,33 @@ class Interactions(unittest.TestCase):
                 t[i] = p[i]+e*v
                 return m.backward(l,t,x,y)[0]
             self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
+
+    def test_dual_coordinates(self):
+        rng = np.random.default_rng(51)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        l,p = m.setup(77,8,32,'dualchange')
+        h,b = m.setup(77,8,32,'dualstate')
+        for u,v in zip(p,b,strict=True):
+            np.testing.assert_array_equal(u,v)
+        p[4] += rng.normal(0,.2,p[4].shape)
+        b[4] = m.state_weights(p[4])
+        np.testing.assert_allclose(m.forward(l,p,x)[0],m.forward(h,b,x)[0],atol=1e-12)
+        for layers,params in [(l,p),(h,b)]:
+            cache = m.forward(layers,params,x)[1][-1]
+            r,(beta,q),corr = cache[2],cache[4],cache[5]
+            idx = rng.permutation(32)
+            rp = r.reshape(4,32,32,6)[:,idx].reshape(r.shape)
+            np.testing.assert_allclose(m.aggregate(rp,(beta,q[:,idx]))[0],corr,atol=1e-12)
+            for i,g in enumerate(m.backward(layers,params,x,y)[1]):
+                v = rng.normal(size=g.shape)
+                def loss(e):
+                    t = params.copy()
+                    t[i] = params[i]+e*v
+                    return m.backward(layers,t,x,y)[0]
+                self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
+        a = m.descriptor(q[...,:6])
+        base = m.descriptor(q[...,6:])
+        score = np.einsum('biok,ok->bio',r.reshape(4,32,32,6),p[4][:,:6])
+        score += (a-base)@p[4][:,6:14].T + base@p[4][:,14:].T
+        weights = np.exp(score-score.max(1,keepdims=True))
+        np.testing.assert_allclose(weights/weights.sum(1,keepdims=True),cache[-1],atol=1e-12)

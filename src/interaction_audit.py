@@ -55,7 +55,7 @@ def audit(tag,expected=24,doc=None):
         elif layers[1].intrinsic:
             qp = np.zeros((1,4*w,6))
             qp[0,:2] = pair
-            if k=='delta':
+            if layers[1].delta_score:
                 qp = np.concatenate((qp,params[1][:1,:,6:]),axis=-1)
             pair_params = (params[0],qp)
         residual = np.linalg.norm(m.aggregate(v,pair_params,keep,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special)[0])
@@ -96,7 +96,7 @@ def audit(tag,expected=24,doc=None):
             rows[-1].update(equal_pair=float(np.linalg.norm(pair-zero)),
                             without_spread=metrics(y,logits.argmax(1)),
                             gain_rms=np.sqrt(np.mean(params[:,-n:]**2,0)).tolist())
-        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord','heads','paired_heads','expand','identity','template','delta')):
+        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord','heads','paired_heads','expand','identity','template','delta','dualchange')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),
