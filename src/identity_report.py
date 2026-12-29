@@ -26,6 +26,11 @@ def report(tag):
         from .delta_scores import controls as prior,new
         grid = prior+new
         sources = ('template_base','template_check') if tag=='delta' else ('delta_base',)
+    dual = tag.startswith('dualchange')
+    if dual:
+        from .dualchange import baseline,variants
+        grid = baseline+variants
+        sources = ('delta_base','delta_check') if tag=='dualchange' else ('dualchange_base',)
     for name in sources:
         old = read(name)
         for key in ('splits','safe','shuffle'):
@@ -47,7 +52,25 @@ def report(tag):
             pred = logits.argmax(1)
             assert metrics(y,pred)==row['full']
             correct.append(pred==y)
-            if delta and k=='delta':
+            if dual and k in ('dualchange','dualstate'):
+                r,(beta,q) = cache[2],cache[4]
+                # Express both fitted rules in the same change/template basis.
+                raw = beta.copy()
+                raw[:,14:] += beta[:,6:14]
+                err = np.abs(m.aggregate(r,(m.state_weights(raw),q))[0]-cache[5]).max()
+                assert err < 1e-10
+                item = dict(seed=row['seed'],kind=k,rewrite_error=err)
+                for label,sl in [('no_change',slice(6,14)),('no_base',slice(14,22)),
+                                 ('no_projection_score',slice(0,6)),('neither',slice(6,22))]:
+                    b = raw.copy()
+                    b[:,sl] = 0
+                    corr,weights = m.aggregate(r,(m.state_weights(b),q))
+                    z = p[2]+1.2*m.sigmoid(p[3])*corr
+                    alt = (layers[1].features(z).reshape(len(x),-1)@p[-2]+p[-1]).argmax(1)
+                    item[label] = dict(metrics(y,alt),flip=(alt!=pred).mean(),
+                                       tv=.5*np.abs(weights-cache[-1]).sum(1).mean())
+                ablation.append(item)
+            elif delta and k=='delta':
                 r,(beta,q) = cache[2],cache[4]
                 item = dict(seed=row['seed'])
                 for label,sl in [('all_changes',slice(6,None)),('amplitude_phase',slice(6,9)),
@@ -81,7 +104,7 @@ def report(tag):
                 item.update(swapped=metrics(y,alt),flip=(alt!=pred).mean(),
                             tv=.5*np.abs(weights-cache[-1]).sum(1).mean())
                 ablation.append(item)
-            elif k=='intrinsic' and not delta:
+            elif k=='intrinsic' and not (delta or dual):
                 r,(beta,q) = cache[2],cache[4]
                 item = dict(seed=row['seed'])
                 for key,sl in [('no_descriptor',slice(6,None)),('no_projection_score',slice(0,6)),
@@ -97,7 +120,7 @@ def report(tag):
         hits[name] = h = np.stack(correct)
         a = 100*h.mean(1)
         cm = np.sum([r['full']['cm'] for r in group],0)
-        cost = mac(w,o,k)+4*w*o*{'delta':14,'intrinsic':14,'template':14,'descriptor':8}.get(k,0)
+        cost = mac(w,o,k)+4*w*o*{'dualchange':22,'dualstate':22,'delta':14,'intrinsic':14,'template':14,'descriptor':8}.get(k,0)
         item = dict(model=name,params=group[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in group for d in ('left','right','up','down')]),
                     angle_arc=int(cm[1,2]+cm[2,1]),errors=(cm.sum(1)-cm.diagonal()).tolist())
@@ -109,7 +132,8 @@ def report(tag):
                 item[j] = 100*np.mean([r[j][1] for r in g])
             item['effective'] = np.mean([r['effective'] for r in g])
         print(name,a.round(3),item['errors'])
-        if k=='delta' or (not delta and k in ('slot','intrinsic','template','descriptor')):
+        paired = k=='delta' or (not delta and k in ('slot','intrinsic','template','descriptor'))
+        if (k in ('dualchange','dualstate') if dual else paired):
             for control,ref in hits.items():
                 if control==name:
                     continue
@@ -127,7 +151,12 @@ def report(tag):
         for key in ablation[0]:
             if key!='seed':
                 print(key,'accuracy, flip, TV',np.mean([[r[key]['acc'],r[key]['flip'],r[key]['tv']] for r in ablation],0))
-    for key in (() if delta or tag.startswith('template') else ('no_descriptor','no_projection_score','mismatch')):
+    if dual:
+        for kind in ('dualchange','dualstate'):
+            g = [r for r in ablation if r['kind']==kind]
+            for key in ('no_change','no_base','no_projection_score','neither'):
+                print(kind,key,np.mean([[r[key]['acc'],r[key]['flip'],r[key]['tv']] for r in g],0))
+    for key in (() if dual or delta or tag.startswith('template') else ('no_descriptor','no_projection_score','mismatch')):
         print(key,100*np.mean([r[key]['acc'] for r in ablation]))
     print('boundary',sum(r['epoch']==40 for r in doc['runs']),
           'peak',max(max(h[-1] for h in r['history']) for r in doc['runs']))
