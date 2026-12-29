@@ -85,7 +85,7 @@ def audit(tag,expected=24,doc=None):
             rows[-1].update(equal_pair=float(np.linalg.norm(pair-zero)),
                             without_spread=metrics(y,logits.argmax(1)),
                             gain_rms=np.sqrt(np.mean(params[:,-n:]**2,0)).tolist())
-        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord','heads','paired_heads')):
+        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord','heads','paired_heads','expand')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),
@@ -101,9 +101,9 @@ def audit(tag,expected=24,doc=None):
                                tv=.5*np.abs(a-shared).sum(1).mean(),
                                effective_by_coord=np.exp(entropy).mean((0,1)).tolist())
                 np.testing.assert_array_equal(m.aggregate(0*v,params,keep,special=layers[1].index_special)[0],0)
-        if tag.startswith('wide'):
+        if tag.startswith(('wide','expand')):
             rows[-1]['outputs'] = o
-            if k == 'ordered':
+            if k == 'ordered' and tag.startswith('wide'):
                 # Intervention on the very same checkpoint. No retraining.
                 static = params[:,None,6:]
                 fixed = m.aggregate(r,static)[0]

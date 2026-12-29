@@ -218,3 +218,22 @@ class Interactions(unittest.TestCase):
             self.assertAlmostEqual(a,b,places=12)
             for n in range(3):
                 np.testing.assert_allclose(g[4][:,n],d[4][:,ids==n].sum(1),atol=1e-11)
+
+    def test_expanded_outputs(self):
+        rng = np.random.default_rng(47)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        for k in ('phasehead','phasefreq','mean','set','ordered'):
+            l,p = m.setup(77,8,32,k)
+            np.testing.assert_array_equal(p[-2],m.setup(77,8,0,'single')[1][-2])
+            cache = m.forward(l,p,x)[1][-1]
+            cells = cache[2].reshape(4,32,192)
+            expected = lift(cache[0])@l[1].fields(p[2])[1].reshape(192,196).T
+            np.testing.assert_allclose(cells,expected,atol=1e-12)
+            if len(p)==7:
+                p[4] += rng.normal(0,.1,p[4].shape)
+            v = [rng.normal(size=q.shape) for q in p]
+            def loss(e):
+                return m.backward(l,[q+e*u for q,u in zip(p,v)],x,y)[0]
+            g = m.backward(l,p,x,y)[1]
+            self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,
+                                   sum((a*b).sum() for a,b in zip(g,v)),places=5)
