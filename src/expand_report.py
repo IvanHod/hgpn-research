@@ -4,7 +4,7 @@ import sys
 import numpy as np
 from . import interactions as m
 from .compare import dataset
-from .expand_outputs import controls,new
+from . import expand_outputs,expand_inputs
 from .focus_report import case,mac,out,save,audit
 from .run import metrics
 
@@ -25,8 +25,15 @@ def predict(row,x,y):
 def report(tag):
     doc = json.loads((out/(tag+'.json')).read_text())
     rows = doc['runs']
-    if tag=='expand':
-        old = json.loads((out/'paired_heads_check.json').read_text())
+    inputs = tag.startswith('expand_inputs')
+    if inputs:
+        controls,new = expand_inputs.controls,expand_inputs.variants
+        sources = ('dualchange_base','dualchange_check') if tag=='expand_inputs' else ('expand_inputs_base',)
+    else:
+        controls,new = expand_outputs.controls,expand_outputs.new
+        sources = ('paired_heads_check',) if tag=='expand' else ()
+    for source in sources:
+        old = json.loads((out/(source+'.json')).read_text())
         for key in ('safe','splits','shuffle'):
             assert old[key]==doc[key]
         rows.extend(r for r in old['runs'] if case(r) in controls)
@@ -34,15 +41,18 @@ def report(tag):
     save(tag+'_audit.json',probes)
     x,y = dataset(doc['splits'])[1]['base']
     right,summary = {},[]
-    for w,o,k in controls+sorted(new,key=lambda t:t[2]!='mean'):
+    expanded = sorted(new,key=lambda t:(t[2]=='dualchange',t[2]!='mean'))
+    for w,o,k in controls+expanded:
         group = [r for r in rows if case(r)==(w,o,k)]
         assert [r['seed'] for r in group]==[77,88,99]
         correct,rank = zip(*(predict(r,x,y) for r in group))
         right[w,o,k] = hits = np.stack(correct)
         a = 100*hits.mean(1)
         cost = mac(w,o,k)+24*w*o*{'phasehead':2,'phasefreq':3}.get(k,0)
+        if k=='dualchange':
+            cost += 22*4*w*o
         cm = np.sum([r['full']['cm'] for r in group],0)
-        item = dict(model=k+str(o or w),params=group[0]['params'],mac=cost,
+        item = dict(model=k+str(w if inputs else o or w),params=group[0]['params'],mac=cost,
                     acc=a.mean(),sd=a.std(ddof=1),pr=np.mean(rank),pr_seed=rank,
                     shifts=100*np.mean([r[d]['acc'] for r in group for d in ('left','right','up','down')]),
                     angle_arc=int(cm[1,2]+cm[2,1]),errors=(cm.sum(1)-cm.diagonal()).tolist())
@@ -53,18 +63,24 @@ def report(tag):
             assert len(p)==3
             for j in ('reverse','remove'):
                 item[j] = 100*np.mean([r[j][1] for r in p])
+            if inputs:
+                item['effective'] = np.mean([r['effective'] for r in p])
         print(item['model'],np.round(a,3),round(item['pr'],2),item['errors'])
-        if o==32:
-            for base in [(8,16,k),(8,0,'single'),(16,0,'single'),(8,32,'mean')]:
+        if (w,o,k) in new:
+            narrow = (8,32,k) if inputs else (8,16,k)
+            refs = [narrow,(8,0,'single'),(16,0,'single'),(w,32,'mean')]
+            if inputs and k=='dualchange':
+                refs.extend([(16,32,'set'),(16,32,'ordered')])
+            for base in refs:
                 if base==(w,o,k):
                     continue
                 ref = right[base]
                 fixed = np.bincount(y,weights=(hits & ~ref).sum(0),minlength=4).astype(int)
                 lost = np.bincount(y,weights=(ref & ~hits).sum(0),minlength=4).astype(int)
                 delta = 100*(hits.mean(1)-ref.mean(1))
-                key = 'vs_'+base[2]+str(base[1] or base[0])
+                key = 'vs_'+base[2]+str(base[0] if inputs else base[1] or base[0])
                 item[key] = dict(delta_pp=delta.tolist(),fixed=fixed.tolist(),lost=lost.tolist())
-                if base[1]==16:
+                if base==narrow:
                     print(key,delta.round(3),fixed,lost)
         summary.append(item)
     print('boundary',sum(r['epoch']==40 for r in rows),

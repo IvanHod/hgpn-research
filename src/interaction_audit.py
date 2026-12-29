@@ -63,6 +63,20 @@ def audit(tag,expected=24,doc=None):
             assert residual < 1e-10
         rows.append(dict(width=w,kind=k,seed=s,perm_max=err,pair_norm=residual,
                          reverse=row['reverse'],remove=np.mean(row['removal'],0).tolist()))
+        if tag.startswith('expand_inputs'):
+            # Exact change in correction after removing i and renormalizing.
+            weights = cache[-1][:100]
+            values = r[:100].reshape(len(weights),4*w,o,6)
+            total = corr[:100,None]
+            if np.any(weights>=1):
+                raise ValueError("Saturated softmax, use explicit leave-one-out")
+            diff = (total-4*values)*(weights/(1-weights))[...,None]
+            edge_rms = np.sqrt(np.mean(diff**2,axis=(0,3)))
+            gain = 1.2*m.sigmoid(p[3])
+            removal = np.sqrt(np.mean((diff*gain)**2,axis=(0,2,3)))
+            np.testing.assert_allclose(removal,np.array(row['removal'])[:,0],atol=1e-10)
+            rows[-1].update(edge_rms=edge_rms.tolist(),edge_min=float(edge_rms.min()),
+                            edge_median=float(np.median(edge_rms)))
         if k.startswith(('mag_','shared_')):
             disabled = params.copy()
             disabled[:,6] = 0

@@ -341,3 +341,31 @@ class Interactions(unittest.TestCase):
         score += (a-base)@p[4][:,6:14].T + base@p[4][:,14:].T
         weights = np.exp(score-score.max(1,keepdims=True))
         np.testing.assert_allclose(weights/weights.sum(1,keepdims=True),cache[-1],atol=1e-12)
+
+    def test_64_inputs(self):
+        rng = np.random.default_rng(52)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        for k in ('dualchange','set','mean','ordered'):
+            l,p = m.setup(77,16,32,k)
+            narrow = m.setup(77,8,32,k)[1]
+            for i in (2,3,-2,-1):
+                np.testing.assert_array_equal(p[i],narrow[i])
+            if len(p)==7:
+                p[4] += rng.normal(0,.1,p[4].shape)
+            cache = m.forward(l,p,x)[1][-1]
+            fields,_,r,_,params,corr,a = cache
+            expected = lift(fields)@l[1].fields(p[2])[1].reshape(192,196).T
+            np.testing.assert_allclose(r.reshape(4,64,192),expected,atol=1e-12)
+            self.assertEqual(a.shape,(4,64,32))
+            self.assertTrue(np.all(a>0))
+            np.testing.assert_allclose(a.sum(1),1,atol=1e-12)
+            for j in range(64):
+                changed = m.aggregate(r,params,np.arange(64)!=j)[0]
+                self.assertTrue(np.all(np.linalg.norm(changed-corr,axis=(0,2))>1e-12))
+            for i,g in enumerate(m.backward(l,p,x,y)[1]):
+                v = rng.normal(size=g.shape)
+                def loss(e):
+                    t = p.copy()
+                    t[i] = p[i]+e*v
+                    return m.backward(l,t,x,y)[0]
+                self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
