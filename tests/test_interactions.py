@@ -283,3 +283,31 @@ class Interactions(unittest.TestCase):
                     t[i] = p[i]+e*v
                     return m.backward(l,t,x,y)[0]
                 self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
+
+    def test_delta_paths(self):
+        rng = np.random.default_rng(50)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        l,p = m.setup(77,8,32,'delta')
+        for ref in ('template','intrinsic'):
+            h,b = m.setup(77,8,32,ref)
+            for u,v in zip(p,b,strict=True):
+                np.testing.assert_array_equal(u,v)
+            np.testing.assert_allclose(m.forward(l,p,x)[0],m.forward(h,b,x)[0],atol=1e-12)
+        p[4] += rng.normal(0,.2,p[4].shape)
+        cache = m.forward(l,p,x)[1][-1]
+        r,(beta,q),corr = cache[2],cache[4],cache[5]
+        np.testing.assert_array_equal(q[...,6:],np.tile(p[0],(4,4,1)))
+        same = np.tile(q[...,6:],2)
+        np.testing.assert_array_equal(m.descriptor(same),0)
+        g = m.descriptor(same,rng.normal(size=(4,32,8)))
+        np.testing.assert_allclose(g[...,:6]+g[...,6:],0,atol=1e-12)
+        idx = rng.permutation(32)
+        rp = r.reshape(4,32,32,6)[:,idx].reshape(r.shape)
+        np.testing.assert_allclose(m.aggregate(rp,(beta,q[:,idx]))[0],corr,atol=1e-12)
+        for i,g in enumerate(m.backward(l,p,x,y)[1]):
+            v = rng.normal(size=g.shape)
+            def loss(e):
+                t = p.copy()
+                t[i] = p[i]+e*v
+                return m.backward(l,t,x,y)[0]
+            self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)

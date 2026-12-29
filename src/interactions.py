@@ -35,7 +35,8 @@ def groups(special,d):
 def setup(seed,width,outputs,mode):
     template = mode=='template'
     descriptor_only = mode=='descriptor'
-    intrinsic = mode in ('intrinsic','template','descriptor')
+    delta_score = mode=='delta'
+    intrinsic = delta_score or mode in ('intrinsic','template','descriptor')
     if intrinsic:
         mode = 'set'
     index = SPECIAL.get(mode,PAIRS.get(mode))
@@ -58,6 +59,7 @@ def setup(seed,width,outputs,mode):
     layers,_ = h.setup(2 if outputs else 1,seed)
     layers[-1].intrinsic = intrinsic
     layers[-1].template = template
+    layers[-1].delta_score = delta_score
     layers[-1].spread = component if spread else False
     layers[-1].shared = shared
     layers[-1].index_special = index
@@ -137,6 +139,11 @@ def terms(component,gains):
 
 def descriptor(q,grad=None):
     """Eight physical coordinates or their vector-Jacobian product."""
+    if q.shape[-1]==12:
+        adapted,base = np.split(q,2,axis=-1)
+        if grad is None:
+            return descriptor(adapted)-descriptor(base)
+        return np.concatenate((descriptor(adapted,grad),descriptor(base,-grad)),axis=-1)
     a,mu,w,f,b = np.moveaxis(sigmoid(q[...,[0,2,3,4,5]]),-1,0)
     phase = q[...,1]
     angle = 2*np.pi*(b-.5)
@@ -326,7 +333,9 @@ def forward(layers,p,x):
         params = p[4] if len(p)==7 else None
         if layers[1].intrinsic:
             source = np.broadcast_to(p[0],q.shape) if layers[1].template else q
-            params = (p[4],source.reshape(len(x),-1,6))
+            if layers[1].delta_score:
+                source = np.concatenate((q,np.broadcast_to(p[0],q.shape)),axis=-1)
+            params = (p[4],source.reshape(len(x),-1,source.shape[-1]))
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
@@ -359,11 +368,15 @@ def backward(layers,p,x,y):
             dq[:,i] += (dj*layers[1].fields(u)[1].imag/1e-20).sum((1,2))
         if layers[1].intrinsic:
             direct = extra.pop()
+            if layers[1].delta_score:
+                direct,base_grad = np.split(direct,2,axis=-1)
         grads = [dq,du]+extra+grads
         d = np.einsum('bhdk,bhk->bhd',j,df.reshape(-1,fields.shape[2],49))
         if layers[1].intrinsic and not layers[1].template:
             d += direct.reshape(d.shape)
     first,_ = h.vjp(layers[0],p[0],p[1],c,d.reshape(-1,*p[0].shape))
+    if layers[-1].delta_score:
+        first[0] += base_grad.reshape(-1,*p[0].shape).sum(0)
     if layers[-1].template:
         # The descriptor bypasses adaptation and shares parameters across tiles.
         first[0] += direct.reshape(-1,*p[0].shape).sum(0)

@@ -28,7 +28,7 @@ def probe(layers,p,x):
     rev = params
     if layers[1].intrinsic:
         beta,q = params
-        rev = (beta,q.reshape(len(x),4,-1,6)[:,:,::-1].reshape(q.shape))
+        rev = (beta,q.reshape(len(x),4,-1,q.shape[-1])[:,:,::-1].reshape(q.shape))
     return dict(reverse=change(r[:,:,::-1],params=rev),removal=removal)
 
 
