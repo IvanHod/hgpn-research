@@ -1,0 +1,76 @@
+"""OPENBLAS_NUM_THREADS=1 python -m src.expand_report expand [or expand_check]."""
+import json
+import sys
+import numpy as np
+from . import interactions as m
+from .compare import dataset
+from .expand_outputs import controls,new
+from .focus_report import case,mac,out,save,audit
+from .run import metrics
+
+
+def predict(row,x,y):
+    w,o,k = case(row)
+    layers = m.setup(row['seed'],w,o,k)[0]
+    z,(_,_,f,_) = m.forward(layers,list(map(np.asarray,row['weights'])),x)
+    pred = z.argmax(1)
+    assert metrics(y,pred)==row['full']
+    f -= f.mean(0)
+    # Participation ratio of the feature correlation matrix.
+    f /= np.maximum(np.linalg.norm(f,axis=0),1e-12)
+    gram = f.T@f
+    return pred==y,np.trace(gram)**2/np.square(gram).sum()
+
+
+def report(tag):
+    doc = json.loads((out/(tag+'.json')).read_text())
+    rows = doc['runs']
+    if tag=='expand':
+        old = json.loads((out/'paired_heads_check.json').read_text())
+        for key in ('safe','splits','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(r for r in old['runs'] if case(r) in controls)
+    probes = audit(tag,3*len(controls+new),doc)
+    save(tag+'_audit.json',probes)
+    x,y = dataset(doc['splits'])[1]['base']
+    right,summary = {},[]
+    for w,o,k in controls+sorted(new,key=lambda t:t[2]!='mean'):
+        group = [r for r in rows if case(r)==(w,o,k)]
+        assert [r['seed'] for r in group]==[77,88,99]
+        correct,rank = zip(*(predict(r,x,y) for r in group))
+        right[w,o,k] = hits = np.stack(correct)
+        a = 100*hits.mean(1)
+        cost = mac(w,o,k)+24*w*o*{'phasehead':2,'phasefreq':3}.get(k,0)
+        cm = np.sum([r['full']['cm'] for r in group],0)
+        item = dict(model=k+str(o or w),params=group[0]['params'],mac=cost,
+                    acc=a.mean(),sd=a.std(ddof=1),pr=np.mean(rank),pr_seed=rank,
+                    shifts=100*np.mean([r[d]['acc'] for r in group for d in ('left','right','up','down')]),
+                    angle_arc=int(cm[1,2]+cm[2,1]),errors=(cm.sum(1)-cm.diagonal()).tolist())
+        for j in ('ce','train_cpu_s','us'):
+            item[j] = np.mean([r[j] for r in group])
+        if o:
+            p = [r for r in probes if case(r)==(w,o,k)]
+            assert len(p)==3
+            for j in ('reverse','remove'):
+                item[j] = 100*np.mean([r[j][1] for r in p])
+        print(item['model'],np.round(a,3),round(item['pr'],2),item['errors'])
+        if o==32:
+            for base in [(8,16,k),(8,0,'single'),(16,0,'single'),(8,32,'mean')]:
+                if base==(w,o,k):
+                    continue
+                ref = right[base]
+                fixed = np.bincount(y,weights=(hits & ~ref).sum(0),minlength=4).astype(int)
+                lost = np.bincount(y,weights=(ref & ~hits).sum(0),minlength=4).astype(int)
+                delta = 100*(hits.mean(1)-ref.mean(1))
+                key = 'vs_'+base[2]+str(base[1] or base[0])
+                item[key] = dict(delta_pp=delta.tolist(),fixed=fixed.tolist(),lost=lost.tolist())
+                if base[1]==16:
+                    print(key,delta.round(3),fixed,lost)
+        summary.append(item)
+    print('boundary',sum(r['epoch']==40 for r in rows),
+          'peak',max(max(h[-1] for h in r['history']) for r in rows))
+    save(tag+'_summary.json',summary)
+
+
+if __name__=='__main__':
+    report(sys.argv[1])
