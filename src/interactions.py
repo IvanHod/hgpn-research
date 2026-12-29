@@ -33,6 +33,9 @@ def groups(special,d):
 
 
 def setup(seed,width,outputs,mode):
+    intrinsic = mode=='intrinsic'
+    if intrinsic:
+        mode = 'set'
     index = SPECIAL.get(mode,PAIRS.get(mode))
     if index is not None:
         mode = 'fullcoord'
@@ -51,6 +54,7 @@ def setup(seed,width,outputs,mode):
     assert not unit or mode in ("set","ordered")
     assert mode in ('single','mean','set','ordered','slot','localcoord','fullcoord','diagstart') and (mode=='single')==(outputs==0)
     layers,_ = h.setup(2 if outputs else 1,seed)
+    layers[-1].intrinsic = intrinsic
     layers[-1].spread = component if spread else False
     layers[-1].shared = shared
     layers[-1].index_special = index
@@ -72,7 +76,7 @@ def setup(seed,width,outputs,mode):
         elif mode=='slot':
             p.append(np.zeros((outputs,1,width)))
         elif mode!='mean':
-            params = np.zeros((outputs,6+6*spread*gain_count(component)+int(radial and not shared)+(width if mode=='ordered' else 0)))
+            params = np.zeros((outputs,6+8*intrinsic+6*spread*gain_count(component)+int(radial and not shared)+(width if mode=='ordered' else 0)))
             params[:,0] = .25
             p.append(params)
             if shared:
@@ -126,11 +130,28 @@ def terms(component,gains):
     return [(component,gains)]
 
 
+def descriptor(q,grad=None):
+    """Eight physical coordinates or their vector-Jacobian product."""
+    a,mu,w,f,b = np.moveaxis(sigmoid(q[...,[0,2,3,4,5]]),-1,0)
+    phase = q[...,1]
+    angle = 2*np.pi*(b-.5)
+    c,s = np.cos(phase),np.sin(phase)
+    u,v = np.cos(angle),np.sin(angle)
+    if grad is None:
+        return np.stack((a,a*c,a*s,mu,.05+.95*w,f,u,v),axis=-1)
+    g,h,i,j,k,l,m,n = np.moveaxis(grad,-1,0)
+    return np.stack(((g+h*c+i*s)*a*(1-a),a*(i*c-h*s),j*mu*(1-mu),
+                     .95*k*w*(1-w),l*f*(1-f),2*np.pi*(n*u-m*v)*b*(1-b)),axis=-1)
+
+
 def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if params is None:
         score = np.zeros((b,t*w,o))
+    elif isinstance(params,tuple):
+        beta,q = params
+        score = np.einsum('biod,od->bio',v,beta[:,:d])+descriptor(q)@beta[:,d:].T
     elif special is not None:
         assert params.shape==(o,1+np.size(special),d)
         score = np.einsum('biok,ojk->bioj',v,params)
@@ -256,6 +277,13 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
             dgain = sum(gradients) if spread=='tied' else np.hstack(gradients)
         else:
             ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
+        if isinstance(params,tuple):
+            beta,q = params
+            dp = np.einsum('bio,biod->od',ds,v)
+            dg = np.einsum('bio,bik->ok',ds,descriptor(q))
+            dv += ds[...,None]*beta[:,:d]
+            direct = descriptor(q,ds@beta[:,d:])
+            return dv.reshape(b,t,w,o*d),[np.hstack((dp,dg)),direct]
         if params.ndim==3:
             db = ds.reshape(b,t,w,o).sum((0,1)).T
             return dv.reshape(b,t,w,o*d),[db[:,None,:]]
@@ -287,6 +315,8 @@ def forward(layers,p,x):
         fields = f.reshape(len(x),4,-1,49)
         r,probes = responses(fields,layers[1].fields(p[2])[1])
         params = p[4] if len(p)==7 else None
+        if layers[1].intrinsic:
+            params = (p[4],q.reshape(len(x),-1,6))
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
@@ -317,7 +347,11 @@ def backward(layers,p,x,y):
             u = p[2].astype(complex)
             u[:,i] += 1e-20j
             dq[:,i] += (dj*layers[1].fields(u)[1].imag/1e-20).sum((1,2))
+        if layers[1].intrinsic:
+            direct = extra.pop()
         grads = [dq,du]+extra+grads
         d = np.einsum('bhdk,bhk->bhd',j,df.reshape(-1,fields.shape[2],49))
+        if layers[1].intrinsic:
+            d += direct.reshape(d.shape)
     first,_ = h.vjp(layers[0],p[0],p[1],c,d.reshape(-1,*p[0].shape))
     return loss,first+grads

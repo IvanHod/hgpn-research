@@ -237,3 +237,24 @@ class Interactions(unittest.TestCase):
             g = m.backward(l,p,x,y)[1]
             self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,
                                    sum((a*b).sum() for a,b in zip(g,v)),places=5)
+
+    def test_intrinsic(self):
+        rng = np.random.default_rng(48)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        l,p = m.setup(77,8,32,'intrinsic')
+        h,b = m.setup(77,8,32,'ordered')
+        np.testing.assert_allclose(m.forward(l,p,x)[0],m.forward(h,b,x)[0],atol=1e-12)
+        p[4] += rng.normal(0,.2,p[4].shape)
+        for i,g in enumerate(m.backward(l,p,x,y)[1]):
+            v = rng.normal(size=g.shape)
+            def loss(e):
+                q = p.copy()
+                q[i] = p[i]+e*v
+                return m.backward(l,q,x,y)[0]
+            self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
+        _,(_,_,_,cache) = m.forward(l,p,x)
+        r,(beta,q),corr = cache[2],cache[4],cache[5]
+        idx = rng.permutation(32)
+        rp = r.reshape(4,32,32,6)[:,idx].reshape(r.shape)
+        np.testing.assert_allclose(m.aggregate(rp,(beta,q[:,idx]))[0],corr,atol=1e-12)
+        self.assertGreater(np.linalg.norm(m.aggregate(rp,(beta,q))[0]-corr),1e-4)
