@@ -15,7 +15,7 @@ def bank(seed,n):
 
 def setup(seed,width,outputs,mode):
     component = mode.split('_')[0]
-    if component in ('within','between','tied','dual','pooled'):
+    if component in ('within','between','tied','dual','pooled','signed','unsigned'):
         mode = 'spread_'+mode.split('_',1)[1]
     spread = mode.startswith("spread_")
     mode = mode.removeprefix("spread_")
@@ -66,10 +66,26 @@ def direction(v):
 
 
 def gain_count(component):
-    return 2 if component in ('dual','pooled') else 1
+    return 2 if component in ('dual','pooled','signed','unsigned') else 1
+
+
+def centers(width):
+    # Tile order follows tiles.split. Unit = half an image side, y grows down.
+    return np.repeat(np.array([[-.5,-.5],[.5,-.5],[-.5,.5],[.5,.5]]),width,axis=0)
+
+
+def contrast(v,a,coord,unsigned):
+    offset = coord[None,:,None]-np.einsum('bio,i->bo',a,coord)[:,None]
+    cov = np.einsum('bio,biod->bod',a*offset,v)
+    if unsigned:
+        norm = np.sqrt(cov*cov+1e-6)
+        return offset,cov,norm-.001,cov/norm
+    return offset,cov,cov,1.
 
 
 def terms(component,gains):
+    if component in ('signed','unsigned'):
+        return [('x',gains[:,:6]),('y',gains[:,6:])]
     if component in ('dual','tied'):
         return [('within',gains[:,:6]),('between',gains[:,-6:])]
     if component=='pooled':
@@ -77,7 +93,7 @@ def terms(component,gains):
     return [(component,gains)]
 
 
-def aggregate(r,params,keep=None,unit=False,radial=False,spread=False):
+def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if params is None:
@@ -105,6 +121,13 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False):
     if spread:
         correction = 0
         for component,gain in terms(spread,gains):
+            if component in ('x','y'):
+                if coords is None:
+                    coords = centers(w)
+                coord = coords[:,int(component=='y')]
+                value = contrast(v,a,coord,spread=='unsigned')[2]
+                correction = correction+gain*value
+                continue
             sigma = component_stats(r,a,mu,component)[-1]
             correction = correction+gain*(sigma-1e-3)
         mu += correction
@@ -158,6 +181,15 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False):
             gradients = []
             base = dv
             for component,gain in terms(spread,gains):
+                if component in ('x','y'):
+                    coord = centers(w)[:,int(component=='y')]
+                    offset,cov,value,slope = contrast(v,a,coord,spread=='unsigned')
+                    gradients.append((4*dc*value).sum(0))
+                    factor = gain*slope
+                    dv = dv+base*offset[...,None]*np.broadcast_to(factor,dc.shape)[:,None]
+                    score = (v-mu[:,None])*offset[...,None]-cov[:,None]
+                    ds += 4*a*np.einsum('biod,bod->bio',score,dc*factor)
+                    continue
                 z,score,var,sigma = component_stats(r,a,mu,component)
                 gradients.append((4*dc*(sigma-1e-3)).sum(0))
                 dv = dv+base*z*(gain/sigma)[:,None]

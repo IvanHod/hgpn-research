@@ -23,7 +23,8 @@ def audit(tag,expected=24,doc=None):
         r,params,corr = cache[2],cache[4],cache[5]
         perm = np.random.default_rng(34).permutation(4*w)
         rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
-        grouped = k in ('within_set','between_set','tied_set','dual_set')
+        spatial = k in ('signed_set','unsigned_set')
+        grouped = spatial or k in ('within_set','between_set','tied_set','dual_set')
         if grouped:
             # Random reassignment changes support labels. Separately permute
             # complete groups and reorder their records, retaining membership.
@@ -32,7 +33,11 @@ def audit(tag,expected=24,doc=None):
             pred = layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]
             rng = np.random.default_rng(40)
             rp = np.stack([r[:,i,rng.permutation(w)] for i in rng.permutation(4)],1)
-        err = np.abs(m.aggregate(rp,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread)[0]-corr).max()
+        coords = None
+        if spatial:
+            rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
+            coords = m.centers(w)[perm]
+        err = np.abs(m.aggregate(rp,params,coords=coords,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread)[0]-corr).max()
         if grouped or k in ('mean','set','unit_set','mag_set','shared_set','spread_set','pooled_set'):
             assert err < 1e-10
         pair = np.repeat(p[0][:1],2,axis=0)
@@ -80,7 +85,7 @@ def audit(tag,expected=24,doc=None):
             rows[-1].update(equal_pair=float(np.linalg.norm(pair-zero)),
                             without_spread=metrics(y,logits.argmax(1)),
                             gain_rms=np.sqrt(np.mean(params[:,-n:]**2,0)).tolist())
-        if tag.startswith(('focus','mag','shared','spread','support','joint')):
+        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),

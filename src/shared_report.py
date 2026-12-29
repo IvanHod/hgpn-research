@@ -2,6 +2,7 @@
 import sys
 import json
 import numpy as np
+from .contrast import cases as contrast_cases
 from .joint import new
 from .support import cases as support_cases
 from .shared_gamma import grid,shared
@@ -19,6 +20,14 @@ def report(tag):
         cases = support_cases
     if tag.startswith('joint'):
         cases = support_cases+new
+    contrast = tag.startswith('contrast')
+    if contrast:
+        cases = contrast_cases
+    if tag=='contrast':
+        old = json.loads((out/'joint_check.json').read_text())
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(r for r in old['runs'] if case(r) in cases)
     if tag=='joint':
         old = json.loads((out/'support_check.json').read_text())
         for key in ('splits','safe','shuffle'):
@@ -58,6 +67,8 @@ def report(tag):
         if k in ('tied_set','dual_set','pooled_set'):
             # Two component calls, each computes its own local means for grouped models.
             cost = mac(w,o,base)+12*o+(48*w*o if k=='pooled_set' else 72*w*o+24*o)
+        if k in ('signed_set','unsigned_set'):
+            cost = mac(w,o,base)+56*w*o+12*o
         model = k if o else 'single '+str(w)
         item = dict(model=model,params=g[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in g for d in ('left','right','up','down')]),
@@ -70,7 +81,7 @@ def report(tag):
                 item[j] = np.mean([r[j] for r in p])
             for j in ('reverse','remove'):
                 item[j] = 100*np.mean([r[j][1] for r in p])
-            if k.startswith(('spread_','within_','between_','dual_','tied_','pooled_')):
+            if k.startswith(('spread_','within_','between_','dual_','tied_','pooled_','signed_','unsigned_')):
                 if support:
                     item['within_fraction'] = np.mean([r['within_fraction'] for r in p])
                     if 'regrouped' in p[0]:
@@ -92,7 +103,10 @@ def report(tag):
     if support:
         for k in ('within_set','between_set'):
             print(k,'vs total',accuracy[k]-accuracy['spread_set'],'vs set',accuracy[k]-accuracy['set'])
-    for k in (() if support else ('set','ordered')):
+    if contrast:
+        for k in ('unsigned_set','dual_set','pooled_set','set','ordered'):
+            print('signed vs',k,accuracy['signed_set']-accuracy[k])
+    for k in (() if support or contrast else ('set','ordered')):
         if spread:
             print(k,'spread delta',accuracy['spread_'+k]-accuracy[k])
             continue
