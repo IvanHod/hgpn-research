@@ -369,3 +369,16 @@ class Interactions(unittest.TestCase):
                     t[i] = p[i]+e*v
                     return m.backward(l,t,x,y)[0]
                 self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
+
+    def test_paired_image_intervals(self):
+        from src.input_intervals import intervals
+        y = np.repeat(np.arange(4),200)
+        a = np.tile(np.arange(800)%2==0,(3,1))
+        b = ~a
+        a[1],b[1] = ~a[1],~b[1]
+        a[2] = b[2]
+        result = intervals(a,b,y)
+        self.assertEqual(result['pp'],0)
+        np.testing.assert_array_equal(result['percentile95'],[0,0])
+        result = intervals(np.tile(y==1,(3,1)),np.zeros_like(a),y)
+        np.testing.assert_array_equal(result['percentile95'],[25,25])
