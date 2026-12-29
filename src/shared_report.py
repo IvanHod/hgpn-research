@@ -4,7 +4,8 @@ import json
 import numpy as np
 from .contrast import cases as contrast_cases
 from .diagonal import new as diagonal_cases
-from .interactions import AXES
+from .interactions import AXES,PAIRS
+from .paired_heads import cases as pair_cases
 from .coordinate import cases as coord_cases
 from .specialize import cases as head_cases,SPECIAL
 from .joint import new
@@ -36,6 +37,14 @@ def report(tag):
     heads = tag.startswith('heads')
     if heads:
         cases = head_cases
+    paired = tag.startswith('paired_heads')
+    if paired:
+        cases = pair_cases
+    if tag=='paired_heads':
+        old = json.loads((out/'heads_check.json').read_text())
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(r for r in old['runs'] if case(r) in cases)
     if tag=='heads':
         old = json.loads((out/'coord_check.json').read_text())
         for key in ('splits','safe','shuffle'):
@@ -102,6 +111,8 @@ def report(tag):
             cost = mac(w,o,'mean')+144*w*o
         if k in SPECIAL:
             cost = mac(w,o,'mean')+48*w*o
+        if k in PAIRS:
+            cost = mac(w,o,'mean')+72*w*o
         model = k if o else 'single '+str(w)
         item = dict(model=model,params=g[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in g for d in ('left','right','up','down')]),
@@ -153,7 +164,7 @@ def report(tag):
     if heads:
         for k in ('set','freqhead','anglehead','localcoord','fullcoord'):
             print('phase vs',k,accuracy['phasehead']-accuracy[k])
-    for k in (() if support or contrast or diagonal or coord or heads else ('set','ordered')):
+    for k in (() if support or contrast or diagonal or coord or heads or paired else ('set','ordered')):
         if spread:
             print(k,'spread delta',accuracy['spread_'+k]-accuracy[k])
             continue

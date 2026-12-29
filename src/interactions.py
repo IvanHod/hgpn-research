@@ -23,8 +23,17 @@ def coordinate(xy,axis):
 SPECIAL = {'phasehead':1,'freqhead':4,'anglehead':5}
 
 
+PAIRS = {'phasefreq':(1,4),'phaseangle':(1,5),'freqangle':(4,5)}
+
+
+def groups(special,d):
+    ids = np.zeros(d,dtype=int)
+    ids[np.atleast_1d(special)] = np.arange(1,np.size(special)+1)
+    return ids
+
+
 def setup(seed,width,outputs,mode):
-    index = SPECIAL.get(mode)
+    index = SPECIAL.get(mode,PAIRS.get(mode))
     if index is not None:
         mode = 'fullcoord'
     component = mode.split('_')[0]
@@ -54,7 +63,7 @@ def setup(seed,width,outputs,mode):
         p.extend([q,np.zeros_like(q)])
         if mode in ('localcoord','fullcoord','diagstart'):
             # Output, target parameter, source projection (singleton for local).
-            beta = np.zeros((outputs,2 if index is not None else 6,1 if mode=='localcoord' else 6))
+            beta = np.zeros((outputs,1+np.size(index) if index is not None else 6,1 if mode=='localcoord' else 6))
             if mode=='fullcoord':
                 beta[:,:,0] = .25  # reproduce shared set scores
             else:
@@ -123,7 +132,7 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
     if params is None:
         score = np.zeros((b,t*w,o))
     elif special is not None:
-        assert params.shape==(o,2,d)
+        assert params.shape==(o,1+np.size(special),d)
         score = np.einsum('biok,ojk->bioj',v,params)
     elif params.ndim==3 and params.shape[1]==d:
         if params.shape[2]==1:
@@ -150,7 +159,7 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
     a = np.exp(score-score.max(1,keepdims=True))
     a /= a.sum(1,keepdims=True)
     if special is not None:
-        a = a[..., (np.arange(d)==special).astype(int)]
+        a = a[..., groups(special,d)]
     if a.ndim==4:
         return 4*(a*v).sum(1),a
     mu = np.einsum('bio,biod->bod',a,v)
@@ -210,9 +219,9 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
         dv = 4*a*dc[:,None]
         ds = dv*(v-corr[:,None]/4)
         if special is not None:
-            # Sum the five shared logit derivatives before the optimizer step.
-            other = ds[...,np.arange(d)!=special].sum(-1)
-            ds = np.stack((other,ds[...,special]),axis=-1)
+            ids = groups(special,d)
+            other = ds[...,ids==0].sum(-1,keepdims=True)
+            ds = np.concatenate((other,ds[...,np.atleast_1d(special)]),axis=-1)
         if params.shape[2]==1:
             dp = (ds*v).sum((0,1))[...,None]
             dv += ds*params[:,:,0]
