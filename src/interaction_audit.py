@@ -38,7 +38,7 @@ def audit(tag,expected=24,doc=None):
             rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
             coords = m.centers(w)[perm]
         err = np.abs(m.aggregate(rp,params,coords=coords,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread)[0]-corr).max()
-        if grouped or k in ('mean','set','unit_set','mag_set','shared_set','spread_set','pooled_set'):
+        if grouped or cache[-1].ndim==4 or k in ('mean','set','unit_set','mag_set','shared_set','spread_set','pooled_set'):
             assert err < 1e-10
         pair = np.repeat(p[0][:1],2,axis=0)
         pair[1,1] += np.pi
@@ -85,12 +85,22 @@ def audit(tag,expected=24,doc=None):
             rows[-1].update(equal_pair=float(np.linalg.norm(pair-zero)),
                             without_spread=metrics(y,logits.argmax(1)),
                             gain_rms=np.sqrt(np.mean(params[:,-n:]**2,0)).tolist())
-        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal')):
+        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),
                             top=a.max(1).mean(),top95=np.quantile(a.max(1),.95),
                             entropy_by_output=entropy.mean(0).tolist())
+            if a.ndim==4:
+                np.testing.assert_allclose(a.sum(1),1,atol=1e-12)
+                shared = a.mean(-1,keepdims=True)
+                fixed = 4*(shared*r.reshape(a.shape)).sum(1)
+                u = p[2]+1.2*m.sigmoid(p[3])*fixed
+                logits = layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]
+                rows[-1].update(mean_weights=metrics(y,logits.argmax(1)),
+                               tv=.5*np.abs(a-shared).sum(1).mean(),
+                               effective_by_coord=np.exp(entropy).mean((0,1)).tolist())
+                np.testing.assert_array_equal(m.aggregate(0*v,params,keep)[0],0)
         if tag.startswith('wide'):
             rows[-1]['outputs'] = o
             if k == 'ordered':

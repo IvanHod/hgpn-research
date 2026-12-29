@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set'),(8,16,'tied_set'),(8,16,'dual_set'),(8,16,'pooled_set'),(8,16,'signed_set'),(8,16,'unsigned_set'),(8,16,'xd_set'),(8,16,'yd_set'),(8,16,'diag_set'),(8,16,'xyd_set')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set'),(8,16,'tied_set'),(8,16,'dual_set'),(8,16,'pooled_set'),(8,16,'signed_set'),(8,16,'unsigned_set'),(8,16,'xd_set'),(8,16,'yd_set'),(8,16,'diag_set'),(8,16,'xyd_set'),(8,16,'localcoord'),(8,16,'fullcoord')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -169,3 +169,20 @@ class Interactions(unittest.TestCase):
             perm = np.random.default_rng(43).permutation(32)
             rp = r.reshape(1,32,16,6)[:,perm].reshape(r.shape)
             np.testing.assert_allclose(m.aggregate(rp,p,spread=mode,coords=xy[perm])[0],c)
+
+    def test_coordinate_reductions(self):
+        rng = np.random.default_rng(44)
+        r = rng.normal(size=(3,4,8,16,6))
+        beta = rng.normal(size=(16,6))
+        keep = np.arange(32)!=7
+        for p,q in [(beta,np.repeat(beta[:,None,:],6,axis=1)),
+                    (beta[...,None],beta[:,:,None]*np.eye(6))]:
+            c,a = m.aggregate(r,q,keep)
+            np.testing.assert_allclose(c,m.aggregate(r,p,keep)[0],atol=1e-12)
+            np.testing.assert_allclose(a.sum(1),1)
+            np.testing.assert_array_equal(a[:,7],0)
+        x = rng.random((4,14,14))
+        for left,right in [('set','fullcoord'),('localcoord','diagstart')]:
+            def logits(mode):
+                return m.forward(*m.setup(77,8,16,mode),x)[0]
+            np.testing.assert_allclose(logits(left),logits(right),atol=1e-12)

@@ -34,7 +34,7 @@ def setup(seed,width,outputs,mode):
     unit = mode.startswith("unit_")
     mode = mode.removeprefix("unit_")
     assert not unit or mode in ("set","ordered")
-    assert mode in ('single','mean','set','ordered','slot') and (mode=='single')==(outputs==0)
+    assert mode in ('single','mean','set','ordered','slot','localcoord','fullcoord','diagstart') and (mode=='single')==(outputs==0)
     layers,_ = h.setup(2 if outputs else 1,seed)
     layers[-1].spread = component if spread else False
     layers[-1].shared = shared
@@ -45,7 +45,15 @@ def setup(seed,width,outputs,mode):
     if outputs:
         q = bank(seed+1000,outputs)
         p.extend([q,np.zeros_like(q)])
-        if mode=='slot':
+        if mode in ('localcoord','fullcoord','diagstart'):
+            # Output, target parameter, source projection (singleton for local).
+            beta = np.zeros((outputs,6,1 if mode=='localcoord' else 6))
+            if mode=='fullcoord':
+                beta[:,:,0] = .25  # reproduce shared set scores
+            else:
+                beta[:,0,0] = .25
+            p.append(beta)
+        elif mode=='slot':
             p.append(np.zeros((outputs,1,width)))
         elif mode!='mean':
             params = np.zeros((outputs,6+6*spread*gain_count(component)+int(radial and not shared)+(width if mode=='ordered' else 0)))
@@ -107,6 +115,11 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
     v = r.reshape(b,t*w,o,d)
     if params is None:
         score = np.zeros((b,t*w,o))
+    elif params.ndim==3 and params.shape[1]==d:
+        if params.shape[2]==1:
+            score = v*params[:,:,0]
+        else:
+            score = np.einsum('biok,ojk->bioj',v,params)
     elif params.ndim==3:
         score = np.broadcast_to(np.tile(params[:,0].T,(t,1)),(b,t*w,o)).copy()
     else:
@@ -126,6 +139,8 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         score[:,~keep] = -np.inf
     a = np.exp(score-score.max(1,keepdims=True))
     a /= a.sum(1,keepdims=True)
+    if a.ndim==4:
+        return 4*(a*v).sum(1),a
     mu = np.einsum('bio,biod->bod',a,v)
     if spread:
         correction = 0
@@ -179,6 +194,16 @@ def component_stats(r,a,mu,component):
 def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
+    if a.ndim==4:
+        dv = 4*a*dc[:,None]
+        ds = dv*(v-corr[:,None]/4)
+        if params.shape[2]==1:
+            dp = (ds*v).sum((0,1))[...,None]
+            dv += ds*params[:,:,0]
+        else:
+            dp = np.einsum('bioj,biok->ojk',ds,v)
+            dv += np.einsum('bioj,ojk->biok',ds,params)
+        return dv.reshape(b,t,w,o*d),[dp]
     dv = 4*a[...,None]*dc[:,None]
     extra = []
     if params is not None:
