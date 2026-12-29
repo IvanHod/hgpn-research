@@ -2,6 +2,7 @@
 import sys
 import json
 import numpy as np
+from .joint import new
 from .support import cases as support_cases
 from .shared_gamma import grid,shared
 from .spread import controls,variants
@@ -13,9 +14,16 @@ def report(tag):
     rows = doc['runs']
     spread = tag.startswith('spread')
     cases = controls+variants if spread else grid+shared
-    support = tag.startswith('support')
+    support = tag.startswith(('support','joint'))
     if support:
         cases = support_cases
+    if tag.startswith('joint'):
+        cases = support_cases+new
+    if tag=='joint':
+        old = json.loads((out/'support_check.json').read_text())
+        for key in ('splits','safe','shuffle'):
+            assert old[key]==doc[key]
+        rows.extend(old['runs'])
     if tag=='support':
         old = json.loads((out/'spread_check.json').read_text())
         for key in ('splits','safe','shuffle'):
@@ -47,6 +55,9 @@ def report(tag):
             cost = mac(w,o,base)+24*w*o+6*o
         if k in ('within_set','between_set'):
             cost = mac(w,o,base)+24*w*o+6*o+(24*w*o if k=='within_set' else 24*o)
+        if k in ('tied_set','dual_set','pooled_set'):
+            # Two component calls, each computes its own local means for grouped models.
+            cost = mac(w,o,base)+12*o+(48*w*o if k=='pooled_set' else 72*w*o+24*o)
         model = k if o else 'single '+str(w)
         item = dict(model=model,params=g[0]['params'],mac=cost,acc=a.mean(),sd=a.std(ddof=1),
                     shifts=100*np.mean([r[d]['acc'] for r in g for d in ('left','right','up','down')]),
@@ -59,7 +70,7 @@ def report(tag):
                 item[j] = np.mean([r[j] for r in p])
             for j in ('reverse','remove'):
                 item[j] = 100*np.mean([r[j][1] for r in p])
-            if k.startswith(('spread_','within_','between_')):
+            if k.startswith(('spread_','within_','between_','dual_','tied_','pooled_')):
                 if support:
                     item['within_fraction'] = np.mean([r['within_fraction'] for r in p])
                     if 'regrouped' in p[0]:
@@ -75,6 +86,9 @@ def report(tag):
                       'pair',np.round([r['pair_norm'] for r in p],2))
         summary.append(item)
         print(model,*np.round(list(item.values())[1:],3))
+    if tag.startswith('joint'):
+        for k in ('tied_set','pooled_set','spread_set','within_set','between_set'):
+            print('dual vs',k,accuracy['dual_set']-accuracy[k])
     if support:
         for k in ('within_set','between_set'):
             print(k,'vs total',accuracy[k]-accuracy['spread_set'],'vs set',accuracy[k]-accuracy['set'])

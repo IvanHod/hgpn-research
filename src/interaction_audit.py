@@ -23,7 +23,7 @@ def audit(tag,expected=24,doc=None):
         r,params,corr = cache[2],cache[4],cache[5]
         perm = np.random.default_rng(34).permutation(4*w)
         rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
-        grouped = k in ('within_set','between_set')
+        grouped = k in ('within_set','between_set','tied_set','dual_set')
         if grouped:
             # Random reassignment changes support labels. Separately permute
             # complete groups and reorder their records, retaining membership.
@@ -33,7 +33,7 @@ def audit(tag,expected=24,doc=None):
             rng = np.random.default_rng(40)
             rp = np.stack([r[:,i,rng.permutation(w)] for i in rng.permutation(4)],1)
         err = np.abs(m.aggregate(rp,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread)[0]-corr).max()
-        if grouped or k in ('mean','set','unit_set','mag_set','shared_set','spread_set'):
+        if grouped or k in ('mean','set','unit_set','mag_set','shared_set','spread_set','pooled_set'):
             assert err < 1e-10
         pair = np.repeat(p[0][:1],2,axis=0)
         pair[1,1] += np.pi
@@ -57,7 +57,7 @@ def audit(tag,expected=24,doc=None):
                             without_gamma=metrics(y,logits.argmax(1)))
         if grouped:
             rows[-1]['regrouped'] = metrics(y,pred.argmax(1))
-        if tag.startswith('support') and layers[1].spread:
+        if tag.startswith(('support','joint')) and layers[1].spread:
             a = cache[-1]
             flat = r.reshape(len(x),4*w,o,6)
             mu = np.einsum('bio,biod->bod',a,flat)
@@ -68,18 +68,19 @@ def audit(tag,expected=24,doc=None):
                             decomposition_error=np.abs(inside+outside-total).max())
         if layers[1].spread:
             # Isolate dispersion by equalizing the scores for the opposite pair.
+            n = 6*m.gain_count(layers[1].spread)
             equal = params.copy()
-            equal[:,:-6] = 0
+            equal[:,:-n] = 0
             pair = m.aggregate(v,equal,keep,spread=layers[1].spread)[0]
             zero = m.aggregate(0*v,equal,keep,spread=layers[1].spread)[0]
             np.testing.assert_array_equal(zero,0)
-            fixed = m.aggregate(r,params[:,:-6])[0]
+            fixed = m.aggregate(r,params[:,:-n])[0]
             u = p[2]+1.2*m.sigmoid(p[3])*fixed
             logits = layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]
             rows[-1].update(equal_pair=float(np.linalg.norm(pair-zero)),
                             without_spread=metrics(y,logits.argmax(1)),
-                            gain_rms=np.sqrt(np.mean(params[:,-6:]**2,0)).tolist())
-        if tag.startswith(('focus','mag','shared','spread','support')):
+                            gain_rms=np.sqrt(np.mean(params[:,-n:]**2,0)).tolist())
+        if tag.startswith(('focus','mag','shared','spread','support','joint')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),

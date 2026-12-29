@@ -1,0 +1,380 @@
+[
+  {
+    "kind": "tied_set",
+    "seed": 77,
+    "original": 0.8525,
+    "changes": [
+      {
+        "permutation": 401,
+        "acc": 0.85125,
+        "flip": 0.0125,
+        "fixed": 4,
+        "lost": 5
+      },
+      {
+        "permutation": 402,
+        "acc": 0.8525,
+        "flip": 0.02,
+        "fixed": 8,
+        "lost": 8
+      },
+      {
+        "permutation": 403,
+        "acc": 0.8525,
+        "flip": 0.01,
+        "fixed": 4,
+        "lost": 4
+      },
+      {
+        "permutation": 404,
+        "acc": 0.85,
+        "flip": 0.01,
+        "fixed": 3,
+        "lost": 5
+      },
+      {
+        "permutation": 405,
+        "acc": 0.855,
+        "flip": 0.01,
+        "fixed": 5,
+        "lost": 3
+      },
+      {
+        "permutation": 406,
+        "acc": 0.8525,
+        "flip": 0.01375,
+        "fixed": 5,
+        "lost": 5
+      },
+      {
+        "permutation": 407,
+        "acc": 0.855,
+        "flip": 0.01,
+        "fixed": 5,
+        "lost": 3
+      },
+      {
+        "permutation": 408,
+        "acc": 0.85125,
+        "flip": 0.01375,
+        "fixed": 5,
+        "lost": 6
+      }
+    ]
+  },
+  {
+    "kind": "tied_set",
+    "seed": 88,
+    "original": 0.90875,
+    "changes": [
+      {
+        "permutation": 401,
+        "acc": 0.9075,
+        "flip": 0.00875,
+        "fixed": 3,
+        "lost": 4
+      },
+      {
+        "permutation": 402,
+        "acc": 0.905,
+        "flip": 0.00875,
+        "fixed": 2,
+        "lost": 5
+      },
+      {
+        "permutation": 403,
+        "acc": 0.90625,
+        "flip": 0.0075,
+        "fixed": 2,
+        "lost": 4
+      },
+      {
+        "permutation": 404,
+        "acc": 0.90625,
+        "flip": 0.01,
+        "fixed": 3,
+        "lost": 5
+      },
+      {
+        "permutation": 405,
+        "acc": 0.9075,
+        "flip": 0.00625,
+        "fixed": 2,
+        "lost": 3
+      },
+      {
+        "permutation": 406,
+        "acc": 0.9025,
+        "flip": 0.00625,
+        "fixed": 0,
+        "lost": 5
+      },
+      {
+        "permutation": 407,
+        "acc": 0.90625,
+        "flip": 0.0125,
+        "fixed": 4,
+        "lost": 6
+      },
+      {
+        "permutation": 408,
+        "acc": 0.905,
+        "flip": 0.00875,
+        "fixed": 2,
+        "lost": 5
+      }
+    ]
+  },
+  {
+    "kind": "tied_set",
+    "seed": 99,
+    "original": 0.8425,
+    "changes": [
+      {
+        "permutation": 401,
+        "acc": 0.8375,
+        "flip": 0.01125,
+        "fixed": 2,
+        "lost": 6
+      },
+      {
+        "permutation": 402,
+        "acc": 0.84125,
+        "flip": 0.01375,
+        "fixed": 4,
+        "lost": 5
+      },
+      {
+        "permutation": 403,
+        "acc": 0.84,
+        "flip": 0.0125,
+        "fixed": 3,
+        "lost": 5
+      },
+      {
+        "permutation": 404,
+        "acc": 0.84125,
+        "flip": 0.01375,
+        "fixed": 4,
+        "lost": 5
+      },
+      {
+        "permutation": 405,
+        "acc": 0.84,
+        "flip": 0.00625,
+        "fixed": 1,
+        "lost": 3
+      },
+      {
+        "permutation": 406,
+        "acc": 0.84375,
+        "flip": 0.0125,
+        "fixed": 4,
+        "lost": 3
+      },
+      {
+        "permutation": 407,
+        "acc": 0.83625,
+        "flip": 0.01125,
+        "fixed": 1,
+        "lost": 6
+      },
+      {
+        "permutation": 408,
+        "acc": 0.83375,
+        "flip": 0.01375,
+        "fixed": 2,
+        "lost": 9
+      }
+    ]
+  },
+  {
+    "kind": "dual_set",
+    "seed": 77,
+    "original": 0.87625,
+    "changes": [
+      {
+        "permutation": 401,
+        "acc": 0.87,
+        "flip": 0.05375,
+        "fixed": 19,
+        "lost": 24
+      },
+      {
+        "permutation": 402,
+        "acc": 0.86375,
+        "flip": 0.035,
+        "fixed": 9,
+        "lost": 19
+      },
+      {
+        "permutation": 403,
+        "acc": 0.8675,
+        "flip": 0.0475,
+        "fixed": 15,
+        "lost": 22
+      },
+      {
+        "permutation": 404,
+        "acc": 0.8625,
+        "flip": 0.05875,
+        "fixed": 18,
+        "lost": 29
+      },
+      {
+        "permutation": 405,
+        "acc": 0.875,
+        "flip": 0.04375,
+        "fixed": 17,
+        "lost": 18
+      },
+      {
+        "permutation": 406,
+        "acc": 0.8575,
+        "flip": 0.04875,
+        "fixed": 12,
+        "lost": 27
+      },
+      {
+        "permutation": 407,
+        "acc": 0.8825,
+        "flip": 0.03875,
+        "fixed": 17,
+        "lost": 12
+      },
+      {
+        "permutation": 408,
+        "acc": 0.865,
+        "flip": 0.03125,
+        "fixed": 7,
+        "lost": 16
+      }
+    ]
+  },
+  {
+    "kind": "dual_set",
+    "seed": 88,
+    "original": 0.89,
+    "changes": [
+      {
+        "permutation": 401,
+        "acc": 0.89625,
+        "flip": 0.035,
+        "fixed": 16,
+        "lost": 11
+      },
+      {
+        "permutation": 402,
+        "acc": 0.89,
+        "flip": 0.045,
+        "fixed": 18,
+        "lost": 18
+      },
+      {
+        "permutation": 403,
+        "acc": 0.8975,
+        "flip": 0.0375,
+        "fixed": 17,
+        "lost": 11
+      },
+      {
+        "permutation": 404,
+        "acc": 0.8975,
+        "flip": 0.0275,
+        "fixed": 14,
+        "lost": 8
+      },
+      {
+        "permutation": 405,
+        "acc": 0.88875,
+        "flip": 0.0275,
+        "fixed": 10,
+        "lost": 11
+      },
+      {
+        "permutation": 406,
+        "acc": 0.89,
+        "flip": 0.03125,
+        "fixed": 12,
+        "lost": 12
+      },
+      {
+        "permutation": 407,
+        "acc": 0.895,
+        "flip": 0.03625,
+        "fixed": 16,
+        "lost": 12
+      },
+      {
+        "permutation": 408,
+        "acc": 0.8925,
+        "flip": 0.03375,
+        "fixed": 14,
+        "lost": 12
+      }
+    ]
+  },
+  {
+    "kind": "dual_set",
+    "seed": 99,
+    "original": 0.85375,
+    "changes": [
+      {
+        "permutation": 401,
+        "acc": 0.8375,
+        "flip": 0.06,
+        "fixed": 16,
+        "lost": 29
+      },
+      {
+        "permutation": 402,
+        "acc": 0.85125,
+        "flip": 0.0425,
+        "fixed": 15,
+        "lost": 17
+      },
+      {
+        "permutation": 403,
+        "acc": 0.8375,
+        "flip": 0.05875,
+        "fixed": 15,
+        "lost": 28
+      },
+      {
+        "permutation": 404,
+        "acc": 0.8375,
+        "flip": 0.03375,
+        "fixed": 7,
+        "lost": 20
+      },
+      {
+        "permutation": 405,
+        "acc": 0.8425,
+        "flip": 0.04125,
+        "fixed": 11,
+        "lost": 20
+      },
+      {
+        "permutation": 406,
+        "acc": 0.83625,
+        "flip": 0.045,
+        "fixed": 10,
+        "lost": 24
+      },
+      {
+        "permutation": 407,
+        "acc": 0.835,
+        "flip": 0.06125,
+        "fixed": 16,
+        "lost": 31
+      },
+      {
+        "permutation": 408,
+        "acc": 0.83125,
+        "flip": 0.0525,
+        "fixed": 10,
+        "lost": 28
+      }
+    ]
+  }
+]

@@ -15,7 +15,7 @@ def bank(seed,n):
 
 def setup(seed,width,outputs,mode):
     component = mode.split('_')[0]
-    if component in ('within','between'):
+    if component in ('within','between','tied','dual','pooled'):
         mode = 'spread_'+mode.split('_',1)[1]
     spread = mode.startswith("spread_")
     mode = mode.removeprefix("spread_")
@@ -41,7 +41,7 @@ def setup(seed,width,outputs,mode):
         if mode=='slot':
             p.append(np.zeros((outputs,1,width)))
         elif mode!='mean':
-            params = np.zeros((outputs,6+6*spread+int(radial and not shared)+(width if mode=='ordered' else 0)))
+            params = np.zeros((outputs,6+6*spread*gain_count(component)+int(radial and not shared)+(width if mode=='ordered' else 0)))
             params[:,0] = .25
             p.append(params)
             if shared:
@@ -65,6 +65,18 @@ def direction(v):
     return v/length,length,sq
 
 
+def gain_count(component):
+    return 2 if component in ('dual','pooled') else 1
+
+
+def terms(component,gains):
+    if component in ('dual','tied'):
+        return [('within',gains[:,:6]),('between',gains[:,-6:])]
+    if component=='pooled':
+        return [('spread',gains[:,:6]),('rms',gains[:,6:])]
+    return [(component,gains)]
+
+
 def aggregate(r,params,keep=None,unit=False,radial=False,spread=False):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
@@ -74,7 +86,8 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False):
         score = np.broadcast_to(np.tile(params[:,0].T,(t,1)),(b,t*w,o)).copy()
     else:
         if spread:
-            params,gain = params[:,:-d],params[:,-d:]
+            n = d*gain_count(spread)
+            params,gains = params[:,:-n],params[:,-n:]
         key,_,sq = direction(v) if unit else (v,None,None)
         score = np.einsum('biod,od->bio',key,params[:,:d])
         if radial:
@@ -90,8 +103,11 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False):
     a /= a.sum(1,keepdims=True)
     mu = np.einsum('bio,biod->bod',a,v)
     if spread:
-        _,_,_,sigma = component_stats(r,a,mu,spread)
-        mu += gain*(sigma-1e-3)
+        correction = 0
+        for component,gain in terms(spread,gains):
+            sigma = component_stats(r,a,mu,component)[-1]
+            correction = correction+gain*(sigma-1e-3)
+        mu += correction
     return 4*mu,a
 
 
@@ -105,6 +121,9 @@ def component_stats(r,a,mu,component):
     """Return direct and score derivative factors, variance and smoothed SD."""
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
+    if component=='rms':
+        second = np.einsum('bio,biod->bod',a,v*v)
+        return v,v*v,second,np.sqrt(second+1e-6)
     if component not in ('within','between'):
         z,var,sigma = dispersion(v,a,mu)
         return z,z*z,var,sigma
@@ -132,14 +151,18 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False):
     extra = []
     if params is not None:
         if spread:
-            params,gain = params[:,:-d],params[:,-d:]
+            n = d*gain_count(spread)
+            params,gains = params[:,:-n],params[:,-n:]
             mu = np.einsum('bio,biod->bod',a,v)
-            z,score,var,sigma = component_stats(r,a,mu,spread)
-            dgain = (4*dc*(sigma-1e-3)).sum(0)
-            dv += dv*z*(gain/sigma)[:,None]
-            # The centered squared residual also contributes through softmax.
             ds = 4*a*np.einsum('biod,bod->bio',v-mu[:,None],dc)
-            ds += 2*a*np.einsum('biod,bod->bio',score-var[:,None],dc*gain/sigma)
+            gradients = []
+            base = dv
+            for component,gain in terms(spread,gains):
+                z,score,var,sigma = component_stats(r,a,mu,component)
+                gradients.append((4*dc*(sigma-1e-3)).sum(0))
+                dv = dv+base*z*(gain/sigma)[:,None]
+                ds += 2*a*np.einsum('biod,bod->bio',score-var[:,None],dc*gain/sigma)
+            dgain = sum(gradients) if spread=='tied' else np.hstack(gradients)
         else:
             ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
         if params.ndim==3:

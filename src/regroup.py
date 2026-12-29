@@ -10,10 +10,11 @@ from .run import out,save,metrics
 def check(tag):
     doc = json.loads((out/(tag+'.json')).read_text())
     x,y = dataset(doc['splits'])[1]['base']
+    kinds = ('tied_set','dual_set') if tag.startswith('joint') else ('within_set','between_set')
     results = []
     for row in doc['runs']:
         k,s = row['kind'],row['seed']
-        if k not in ('within_set','between_set'):
+        if k not in kinds:
             continue
         layers = m.setup(s,8,16,k)[0]
         p = list(map(np.asarray,row['weights']))
@@ -28,8 +29,11 @@ def check(tag):
         for seed in range(401,409):
             perm = np.random.default_rng(seed).permutation(32)
             rp = v[:,perm].reshape(r.shape)
-            sigma = m.component_stats(rp,a[:,perm],mu,layers[1].spread)[-1]
-            c = 4*(mu+p[4][:,-6:]*(sigma-.001))
+            correction = 0
+            for component,gain in m.terms(layers[1].spread,p[4][:,6:]):
+                sigma = m.component_stats(rp,a[:,perm],mu,component)[-1]
+                correction += gain*(sigma-.001)
+            c = 4*(mu+correction)
             z = p[2]+1.2*m.sigmoid(p[3])*c
             pred = (layers[1].features(z).reshape(len(x),-1)@p[-2]+p[-1]).argmax(1)
             changes.append(dict(permutation=seed,acc=(pred==y).mean(),
@@ -38,7 +42,7 @@ def check(tag):
                                 lost=int((correct & (pred!=y)).sum())))
         results.append(dict(kind=k,seed=s,original=correct.mean(),changes=changes))
     assert len(results)==6
-    for kind in ('within_set','between_set'):
+    for kind in kinds:
         g = [r for r in results if r['kind']==kind]
         acc = np.array([[t['acc'] for t in r['changes']] for r in g])
         flips = np.mean([t['flip'] for r in g for t in r['changes']])

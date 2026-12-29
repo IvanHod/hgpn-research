@@ -19,7 +19,7 @@ class Interactions(unittest.TestCase):
     def test_gradients(self):
         rng = np.random.default_rng(24)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set')]:
+        for w,o,mode in [(8,0,'single'),(4,8,'mean'),(4,8,'set'),(8,8,'ordered'),(12,16,'slot'),(8,16,'set'),(8,16,'unit_set'),(8,16,'unit_ordered'),(8,16,'mag_set'),(8,16,'mag_ordered'),(8,16,'shared_ordered'),(8,16,'shared_set'),(8,16,'spread_set'),(8,16,'spread_ordered'),(8,16,'within_set'),(8,16,'between_set'),(8,16,'tied_set'),(8,16,'dual_set'),(8,16,'pooled_set')]:
             l,p = m.setup(22,w,o,mode)
             if len(p)==7:
                 p[4] += rng.normal(0,.1,p[4].shape)
@@ -127,3 +127,15 @@ class Interactions(unittest.TestCase):
                 c = m.aggregate(v,p,mask,spread=k)[0]
                 expected = 4*(np.sqrt(1+1e-6)-.001) if (k=='within')==same else 0
                 np.testing.assert_allclose(c,expected,atol=1e-12)
+
+    def test_tied_components(self):
+        x = np.random.default_rng(41).random((4,14,14))
+        y = np.arange(4)
+        l,p = m.setup(77,8,16,'tied_set')
+        h,q = m.setup(77,8,16,'dual_set')
+        p[4][:,6:] = .12
+        q[4][:,6:] = .12
+        np.testing.assert_allclose(m.forward(l,p,x)[0],m.forward(h,q,x)[0])
+        g = m.backward(l,p,x,y)[1][4]
+        d = m.backward(h,q,x,y)[1][4]
+        np.testing.assert_allclose(g[:,6:],d[:,6:12]+d[:,12:])
