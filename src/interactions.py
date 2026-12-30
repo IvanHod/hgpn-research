@@ -34,7 +34,9 @@ def groups(special,d):
 
 def setup(seed,width,outputs,mode):
     local = mode=='windowmass'
-    if local:
+    gain_mode = mode in ('sharedgain','outputgain')
+    common = mode=='sharedgain'
+    if local or gain_mode:
         mode = 'dualchange'
     template = mode=='template'
     descriptor_only = mode=='descriptor'
@@ -66,6 +68,7 @@ def setup(seed,width,outputs,mode):
     layers[-1].template = template
     layers[-1].delta_score = delta_score
     layers[-1].changes = changes
+    layers[-1].gain_mode = gain_mode
     layers[-1].local_mass = local
     layers[-1].spread = component if spread else False
     layers[-1].shared = shared
@@ -93,6 +96,8 @@ def setup(seed,width,outputs,mode):
             if descriptor_only:
                 params = np.zeros((outputs,8))
             p.append(params)
+            if gain_mode:
+                p.append(np.full(1 if common else outputs,.5))
             if shared:
                 p.append(np.zeros(1))
     rng = np.random.default_rng(seed+3000)
@@ -181,16 +186,22 @@ def state_weights(beta):
     return out
 
 
-def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None,local_mass=False,labels=None):
+def intrinsic_scores(v,params):
+    d = v.shape[-1]
+    beta,q = params
+    score = score_descriptor(q,beta)@beta[:,6 if beta.shape[1]>8 else 0:].T
+    if beta.shape[1]>8:
+        score += np.einsum('biod,od->bio',v,beta[:,:d])
+    return score
+
+
+def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None,local_mass=False,labels=None,gain=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if params is None:
         score = np.zeros((b,t*w,o))
     elif isinstance(params,tuple):
-        beta,q = params
-        score = score_descriptor(q,beta)@beta[:,6 if beta.shape[1]>8 else 0:].T
-        if beta.shape[1]>8:
-            score += np.einsum('biod,od->bio',v,beta[:,:d])
+        score = intrinsic_scores(v,params)
     elif special is not None:
         assert params.shape==(o,1+np.size(special),d)
         score = np.einsum('biok,ojk->bioj',v,params)
@@ -216,8 +227,8 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         if not np.any(keep):
             raise ValueError('empty set')
         score[:,~keep] = -np.inf
-    if local_mass:
-        # Each nonempty window retains mass 1/t. Empty windows contribute zero.
+    if local_mass or gain is not None:
+        # Mask empty windows before weighting the remaining partitions.
         if labels is not None:
             order = np.argsort(labels,kind='stable')
             np.testing.assert_array_equal(labels[order],np.repeat(np.arange(t),w))
@@ -225,7 +236,14 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         grouped = score.reshape(b,t,w,o)
         peak = grouped.max(2,keepdims=True)
         weights = np.exp(grouped-np.where(np.isneginf(peak),0,peak))
-        weights /= t*np.maximum(weights.sum(2,keepdims=True),1.)
+        total = weights.sum(2,keepdims=True)
+        if gain is None:
+            weights /= t*np.maximum(total,1.)
+        else:
+            partition = np.log(np.maximum(total,1.))+np.where(total>0,peak,0.)
+            logits = np.where(total>0,gain*partition,-np.inf)
+            mass = np.exp(logits-logits.max(1,keepdims=True))
+            weights *= (mass/mass.sum(1,keepdims=True))/np.maximum(total,1.)
         a = weights.reshape(b,t*w,o)
         if labels is not None:
             a = a[:,np.argsort(order)]
@@ -286,7 +304,7 @@ def component_stats(r,a,mu,component):
     return z,score,var,np.sqrt(var+1e-6)
 
 
-def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=None,local_mass=False):
+def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=None,local_mass=False,gain=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if a.ndim==4:
@@ -328,6 +346,18 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
                 dv = dv+base*z*(gain/sigma)[:,None]
                 ds += 2*a*np.einsum('biod,bod->bio',score-var[:,None],dc*gain/sigma)
             dgain = sum(gradients) if spread=='tied' else np.hstack(gradients)
+        elif gain is not None:
+            local = a.reshape(b,t,w,o)
+            mass = local.sum(2)
+            center = np.einsum('btwo,btwod->btod',local,r)/np.maximum(mass[...,None],1e-300)
+            # Two paths through the within-window softmax and its log partition.
+            between = np.einsum('btod,bod->bto',center-corr[:,None]/4,dc)
+            within = np.einsum('btwod,bod->btwo',r-center[:,:,None],dc)
+            ds = (4*local*(within+gain*between[:,:,None])).reshape(b,t*w,o)
+            scores = intrinsic_scores(v,params).reshape(b,t,w,o)
+            partition = np.logaddexp.reduce(scores,axis=2)
+            derivative = (4*mass*partition*between).sum((0,1))
+            extra.append(derivative.sum(keepdims=True) if gain.size==1 else derivative)
         elif local_mass:
             local = a.reshape(b,t,w,o)
             center = t*np.einsum('btwo,btwod->btod',local,r)
@@ -343,7 +373,7 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
                 return dv.reshape(b,t,w,o*d),[dg,direct]
             dp = np.einsum('bio,biod->od',ds,v)
             dv += ds[...,None]*beta[:,:d]
-            return dv.reshape(b,t,w,o*d),[np.hstack((dp,dg)),direct]
+            return dv.reshape(b,t,w,o*d),[np.hstack((dp,dg)),*extra,direct]
         if params.ndim==3:
             db = ds.reshape(b,t,w,o).sum((0,1)).T
             return dv.reshape(b,t,w,o*d),[db[:,None,:]]
@@ -383,7 +413,7 @@ def forward(layers,p,x):
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
-        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass)
+        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass,gain=p[5] if layers[1].gain_mode else None)
         z = p[2]+1.2*sigmoid(p[3])*corr
         cache = fields,j,r,probes,params,corr,a
     features = layers[-1].features(z).reshape(len(x),-1)
@@ -398,7 +428,7 @@ def backward(layers,p,x,y):
         fields,j,r,probes,params,corr,a = cache
         s = sigmoid(p[3])
         du = (d*corr).sum(0)*1.2*s*(1-s)
-        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass)
+        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass,gain=p[5] if layers[1].gain_mode else None)
         if layers[1].shared:
             dp = extra[0]
             extra = [np.delete(dp,6,axis=1),dp[:,6].sum(keepdims=True)]

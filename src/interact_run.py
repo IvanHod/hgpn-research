@@ -19,7 +19,7 @@ def probe(layers,p,x):
     logits,(_,z,_,cache) = m.forward(layers,p,x)
     r,params = cache[2],cache[4]
     def change(v,keep=None,params=params):
-        corr = m.aggregate(v,params,keep,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass)[0]
+        corr = m.aggregate(v,params,keep,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass,gain=p[5] if layers[1].gain_mode else None)[0]
         u = p[2]+1.2*m.sigmoid(p[3])*corr
         pred = layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]
         return [np.sqrt(((u-z)**2).mean()),(pred.argmax(1)!=logits.argmax(1)).mean()]

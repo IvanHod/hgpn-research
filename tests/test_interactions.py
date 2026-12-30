@@ -383,6 +383,33 @@ class Interactions(unittest.TestCase):
         result = intervals(np.tile(y==1,(3,1)),np.zeros_like(a),y)
         np.testing.assert_array_equal(result['percentile95'],[25,25])
 
+    def test_window_gain(self):
+        rng = np.random.default_rng(54)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        for w,mode in [(8,'sharedgain'),(16,'outputgain')]:
+            l,p = m.setup(77,w,32,mode)
+            p[4] += rng.normal(0,.12,p[4].shape)
+            p[5][:] = rng.normal(.5,.6,p[5].shape)
+            cache = m.forward(l,p,x)[1][-1]
+            r,(beta,q),corr = cache[2],cache[4],cache[5]
+            labels = np.repeat(np.arange(4),w)
+            idx = rng.permutation(4*w)
+            rp = r.reshape(4,4*w,32,6)[:,idx].reshape(r.shape)
+            alt = m.aggregate(rp,(beta,q[:,idx]),gain=p[5],labels=labels[idx])[0]
+            np.testing.assert_allclose(alt,corr,atol=1e-12)
+            for alpha in (0,1):
+                ref = m.aggregate(r,(beta,q),local_mass=alpha==0)
+                actual = m.aggregate(r,(beta,q),gain=np.full_like(p[5],alpha))
+                for u,v in zip(ref,actual):
+                    np.testing.assert_allclose(u,v,atol=1e-12)
+            for i,g in enumerate(m.backward(l,p,x,y)[1]):
+                v = rng.normal(size=g.shape)
+                def loss(e):
+                    t = p.copy()
+                    t[i] = p[i]+e*v
+                    return m.backward(l,t,x,y)[0]
+                self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
+
     def test_window_mass(self):
         rng = np.random.default_rng(53)
         x,y = rng.random((4,14,14)),np.arange(4)

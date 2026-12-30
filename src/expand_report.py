@@ -25,9 +25,14 @@ def predict(row,x,y):
 def report(tag):
     doc = json.loads((out/(tag+'.json')).read_text())
     rows = doc['runs']
-    windows = tag.startswith('window_mass')
+    gains = tag.startswith('window_gain')
+    windows = gains or tag.startswith('window_mass')
     inputs = tag.startswith('expand_inputs') or windows
-    if windows:
+    if gains:
+        from .window_gain import controls,variants
+        new = variants
+        sources = ('window_mass_base','window_mass_check') if tag=='window_gain' else ('window_gain_base',)
+    elif windows:
         from .window_mass import baseline,local
         controls,new = baseline,local
         sources = ('expand_inputs_base','expand_inputs_check') if tag=='window_mass' else ('window_mass_base',)
@@ -54,7 +59,7 @@ def report(tag):
         right[w,o,k] = hits = np.stack(correct)
         a = 100*hits.mean(1)
         cost = mac(w,o,k)+24*w*o*{'phasehead':2,'phasefreq':3}.get(k,0)
-        if k in ('dualchange','windowmass'):
+        if k in ('dualchange','windowmass','sharedgain','outputgain'):
             cost += 22*4*w*o
         cm = np.sum([r['full']['cm'] for r in group],0)
         item = dict(model=k+str(w if inputs else o or w),params=group[0]['params'],mac=cost,
@@ -70,7 +75,13 @@ def report(tag):
                 item[j] = 100*np.mean([r[j][1] for r in p])
             if inputs:
                 item['effective'] = np.mean([r['effective'] for r in p])
-            if windows and k in ('dualchange','windowmass'):
+            if k in ('sharedgain','outputgain'):
+                item['alpha'] = [np.mean(r['alpha']) for r in p]
+                item['alpha_sd'] = [np.std(r['alpha']) for r in p]
+                item['max_mass'] = np.mean([r['max_mass'] for r in p])
+                for key in ('average','equal','global'):
+                    item[key] = 100*np.mean([r[key]['acc'] for r in p])
+            if windows and not gains and k in ('dualchange','windowmass'):
                 for key in ('max_mass','mass95','global_peak','flip'):
                     item[key] = np.mean([r[key] for r in p])
                 item['swapped'] = 100*np.mean([r['swapped']['acc'] for r in p])
@@ -83,6 +94,10 @@ def report(tag):
             if windows:
                 narrow = (w,32,'dualchange')
                 refs = [narrow,(8,0,'single'),(16,0,'single')]+[(w,32,j) for j in ('mean','set','ordered')]
+            if gains:
+                refs.append((w,32,'windowmass'))
+                if k=='outputgain':
+                    refs.append((w,32,'sharedgain'))
             if inputs and k=='dualchange':
                 refs.extend([(16,32,'set'),(16,32,'ordered')])
             for base in refs:
@@ -94,7 +109,7 @@ def report(tag):
                 delta = 100*(hits.mean(1)-ref.mean(1))
                 key = 'vs_'+base[2]+str(base[0] if inputs else base[1] or base[0])
                 item[key] = dict(delta_pp=delta.tolist(),fixed=fixed.tolist(),lost=lost.tolist())
-                if base==narrow:
+                if base==narrow or (gains and base[2] in ('windowmass','sharedgain')):
                     print(key,delta.round(3),fixed,lost)
                     if windows:
                         from .input_intervals import intervals
