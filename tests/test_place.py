@@ -3,13 +3,14 @@ import numpy as np
 from src import interactions as m
 from src.place import variants
 from src.place_energy import dynamic
+from src.place_split import split_modes
 
 
 class Position(unittest.TestCase):
     def test_label_bias(self):
         rng = np.random.default_rng(58)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,k in variants+dynamic:
+        for w,o,k in variants+dynamic+split_modes:
             layers,p = m.setup(77,w,o,k)
             ref,q = m.setup(77,w,o,'dualchange')
             np.testing.assert_array_equal(m.forward(layers,p,x)[0],m.forward(ref,q,x)[0])
@@ -27,7 +28,12 @@ class Position(unittest.TestCase):
             if tail:
                 energy = (r*r).sum(-1).reshape(4,4*w,o)
                 gate = energy/(1+energy)
-            expected = plain*np.exp(gate*(basis@coef.T))
+            if tail==['split']:
+                base,slope = np.split(coef,2,axis=1)
+                # Independent reference via the weak and strong endpoints.
+                expected = plain*np.exp((1-gate)*(basis@(base-slope).T)+gate*(basis@(base+slope).T))
+            else:
+                expected = plain*np.exp(gate*(basis@coef.T))
             np.testing.assert_allclose(a,expected/expected.sum(1,keepdims=True))
             self.assertTrue(np.all(a>0))
             for i,g in enumerate(m.backward(layers,p,x,y)[1]):
@@ -57,3 +63,22 @@ class Position(unittest.TestCase):
         zero,weights = m.aggregate(0*r,params,bias=bias)
         np.testing.assert_array_equal(zero,0)
         np.testing.assert_array_equal(weights,m.aggregate(0*r,params)[1])
+
+    def test_split_limits(self):
+        rng = np.random.default_rng(60)
+        l,p = m.setup(77,8,32,'splitplace')
+        cache = m.forward(l,p,rng.random((2,14,14)))[1][-1]
+        r,params = cache[2],cache[4]
+        basis = l[1].basis
+        c = rng.normal(size=(32,3))
+        for values in [r,0*r]:
+            for ref,coef in [((basis,c),np.hstack((c,0*c))),
+                             ((basis,c,'energy'),np.hstack((c,c))/2)]:
+                expected = m.aggregate(values,params,bias=ref)
+                bias = (basis,coef,'split')
+                corr,a = m.aggregate(values,params,bias=bias)
+                np.testing.assert_allclose(a,expected[1],atol=1e-12)
+                dc = rng.normal(size=corr.shape)
+                dr = m.pullback(values,params,a,corr,dc,bias=bias)[0]
+                other = m.pullback(values,params,expected[1],expected[0],dc,bias=ref)[0]
+                np.testing.assert_allclose(dr,other,atol=1e-12)

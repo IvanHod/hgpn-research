@@ -35,9 +35,9 @@ def compare(tag,source,new,refs,controls=controls):
         correct,pr = zip(*(predict(r,x,y) for r in group))
         hits[name] = h = np.stack(correct)
         acc = 100*h.mean(1)
-        basis = {'place':3,'place_xy':2,'slotgroup':3,'energyplace':3,'energyslot':3}.get(k,0)
+        basis = {'place':3,'place_xy':2,'slotgroup':3,'energyplace':3,'energyslot':3,'splitplace':6,'splitslot':6}.get(k,0)
         cost = mac(w,o,k)+4*w*o*(22*int(k in ('dualchange','outputgain') or basis>0)+basis)
-        if k in ('energyplace','energyslot'):
+        if k in ('energyplace','energyslot','splitplace','splitslot'):
             cost += 6*4*w*o
         cm = np.sum([r['full']['cm'] for r in group],0)
         item = dict(acc=acc.mean(),sd=acc.std(ddof=1),by_seed=acc.tolist(),

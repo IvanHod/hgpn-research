@@ -38,6 +38,8 @@ def setup(seed,width,outputs,mode):
     split_roles = common_map or mode in ('fixedrole','learnrole')
     gain_mode = split_roles or mode in ('sharedgain','outputgain','halfrole')
     common = mode in ('sharedgain','halfrole')
+    split_bias = mode in ('splitplace','splitslot')
+    mode = {'splitplace':'energyplace','splitslot':'energyslot'}.get(mode,mode)
     energy_bias = mode in ('energyplace','energyslot')
     mode = {'energyplace':'place','energyslot':'slotgroup'}.get(mode,mode)
     basis = None
@@ -79,6 +81,7 @@ def setup(seed,width,outputs,mode):
     layers[-1].template = template
     layers[-1].delta_score = delta_score
     layers[-1].changes = changes
+    layers[-1].split_bias = split_bias
     layers[-1].energy_bias = energy_bias
     layers[-1].basis = basis
     layers[-1].gain_mode = gain_mode
@@ -110,7 +113,7 @@ def setup(seed,width,outputs,mode):
                 params = np.zeros((outputs,8))
             p.append(params)
             if basis is not None:
-                p.append(np.zeros((outputs,basis.shape[1])))
+                p.append(np.zeros((outputs,basis.shape[1]*(2 if split_bias else 1))))
             if gain_mode:
                 if split_roles:
                     assert outputs%2==0
@@ -210,6 +213,8 @@ def score_bias(layers,p,perm=None):
     if basis is None:
         return None
     pair = (basis if perm is None else basis[perm]),p[5]
+    if layers[1].split_bias:
+        return (*pair,'split')
     return (*pair,'energy') if layers[1].energy_bias else pair
 
 
@@ -236,8 +241,12 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         score = intrinsic_scores(v,params)
         if bias is not None:
             basis,coef = bias[:2]
-            offset = basis@coef.T
-            score += offset if len(bias)==2 else energy_gate(v)*offset
+            if len(bias)==3 and bias[2]=='split':
+                static,slope = np.split(coef,2,axis=1)
+                score += basis@static.T+(2*energy_gate(v)-1)*(basis@slope.T)
+            else:
+                offset = basis@coef.T
+                score += offset if len(bias)==2 else energy_gate(v)*offset
     elif special is not None:
         assert params.shape==(o,1+np.size(special),d)
         score = np.einsum('biok,ojk->bioj',v,params)
@@ -405,7 +414,13 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
             beta,q = params
             if bias is not None:
                 basis,coef = bias[:2]
-                if len(bias)==3:
+                if len(bias)==3 and bias[2]=='split':
+                    gate = energy_gate(v)
+                    slope = coef[:,basis.shape[1]:]
+                    dv += (4*ds*(basis@slope.T)*(1-gate)**2)[...,None]*v
+                    extra.append(np.hstack((ds.sum(0).T@basis,
+                                            (ds*(2*gate-1)).sum(0).T@basis)))
+                elif len(bias)==3:
                     gate = energy_gate(v)
                     # d gate / d v = 2 v / (1 + ||v||^2)^2
                     dv += (2*ds*(basis@coef.T)*(1-gate)**2)[...,None]*v

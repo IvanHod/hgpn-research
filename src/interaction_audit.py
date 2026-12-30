@@ -65,7 +65,15 @@ def audit(tag,expected=24,doc=None):
                          reverse=row['reverse'],remove=np.mean(row['removal'],0).tolist()))
         if layers[1].basis is not None:
             basis,coef,*tail = m.score_bias(layers,p)
-            rows[-1]['bias_rms'] = np.sqrt(np.mean((basis@coef.T)**2))
+            split = tail==['split']
+            if split:
+                base,slope = np.split(coef,2,axis=1)
+                rows[-1]['slope_rms'] = np.sqrt(np.mean((basis@slope.T)**2))
+                low,high = basis@(base-slope).T,basis@(base+slope).T
+                rows[-1]['preferred_changed'] = (low.argmax(0)!=high.argmax(0)).mean()
+            else:
+                base = coef
+            rows[-1]['bias_rms'] = np.sqrt(np.mean((basis@base.T)**2))
             # Change only labels. Keep physical projections and descriptors fixed.
             alternatives = dict(disabled=None,opposite=(basis[::-1],coef,*tail),
                                 unpaired=(basis[perm],coef,*tail))
@@ -74,11 +82,17 @@ def audit(tag,expected=24,doc=None):
                 gate = m.energy_gate(values)
                 rows[-1].update(gate_mean=gate.mean(),gate_sd=gate.std(),
                                 gate_weighted=(cache[-1]*gate).sum(1).mean())
-                alternatives.update(static=(basis,coef),pooled=None)
+                alternatives.update(static=(basis,base),pooled=None)
+                if split:
+                    alternatives['slope_only'] = (basis,np.hstack((np.zeros_like(base),slope)),'split')
+                    alternatives['swapped'] = (basis,np.hstack((base,-slope)),'split')
             for key,b in alternatives.items():
                 if key=='pooled':
                     # Hold the per-image/output mean gate fixed across inputs.
-                    scores = m.intrinsic_scores(values,params)+gate.mean(1,keepdims=True)*(basis@coef.T)
+                    avg = gate.mean(1,keepdims=True)
+                    offset = basis@base.T
+                    scores = m.intrinsic_scores(values,params)
+                    scores += offset+(2*avg-1)*(basis@slope.T) if split else avg*offset
                     weights = np.exp(scores-scores.max(1,keepdims=True))
                     weights /= weights.sum(1,keepdims=True)
                     fixed = 4*np.einsum('bio,biod->bod',weights,values)
