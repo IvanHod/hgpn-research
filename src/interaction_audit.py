@@ -65,11 +65,13 @@ def audit(tag,expected=24,doc=None):
                          reverse=row['reverse'],remove=np.mean(row['removal'],0).tolist()))
         if layers[1].basis is not None:
             basis,coef,*tail = m.score_bias(layers,p)
-            split = tail==['split']
+            projection = layers[1].projection
+            split = tail==['split'] or projection is not None
             if split:
                 base,slope = np.split(coef,2,axis=1)
                 rows[-1]['slope_rms'] = np.sqrt(np.mean((basis@slope.T)**2))
-                low,high = basis@(base-slope).T,basis@(base+slope).T
+                low = basis@(base if projection=='absolute' else base-slope).T
+                high = basis@(base+slope).T
                 rows[-1]['preferred_changed'] = (low.argmax(0)!=high.argmax(0)).mean()
             else:
                 base = coef
@@ -79,20 +81,33 @@ def audit(tag,expected=24,doc=None):
                                 unpaired=(basis[perm],coef,*tail))
             if tail:
                 values = r.reshape(len(x),4*w,o,6)
-                gate = m.energy_gate(values)
+                if projection:
+                    gate = m.amplitude_gate(values,projection)
+                    opposite = m.amplitude_gate(v[0,0,:2],projection)
+                    parity = -1 if projection=='signed' else 1
+                    np.testing.assert_allclose(opposite[0],parity*opposite[1],atol=1e-12)
+                    rows[-1]['pair_gate_max'] = np.abs(opposite).max()
+                    other = 'absolute' if projection=='signed' else 'signed'
+                    alternatives['other_parity'] = (basis,coef,other)
+                    rows[-1]['negative_fraction'] = (values[...,0]<0).mean()
+                else:
+                    gate = m.energy_gate(values)
                 rows[-1].update(gate_mean=gate.mean(),gate_sd=gate.std(),
                                 gate_weighted=(cache[-1]*gate).sum(1).mean())
                 alternatives.update(static=(basis,base),pooled=None)
                 if split:
-                    alternatives['slope_only'] = (basis,np.hstack((np.zeros_like(base),slope)),'split')
-                    alternatives['swapped'] = (basis,np.hstack((base,-slope)),'split')
+                    alternatives['slope_only'] = (basis,np.hstack((np.zeros_like(base),slope)),*tail)
+                    alternatives['swapped'] = (basis,np.hstack((base,-slope)),*tail)
             for key,b in alternatives.items():
                 if key=='pooled':
                     # Hold the per-image/output mean gate fixed across inputs.
                     avg = gate.mean(1,keepdims=True)
                     offset = basis@base.T
                     scores = m.intrinsic_scores(values,params)
-                    scores += offset+(2*avg-1)*(basis@slope.T) if split else avg*offset
+                    if split:
+                        scores += offset+(avg if projection else 2*avg-1)*(basis@slope.T)
+                    else:
+                        scores += avg*offset
                     weights = np.exp(scores-scores.max(1,keepdims=True))
                     weights /= weights.sum(1,keepdims=True)
                     fixed = 4*np.einsum('bio,biod->bod',weights,values)

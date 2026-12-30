@@ -38,6 +38,10 @@ def setup(seed,width,outputs,mode):
     split_roles = common_map or mode in ('fixedrole','learnrole')
     gain_mode = split_roles or mode in ('sharedgain','outputgain','halfrole')
     common = mode in ('sharedgain','halfrole')
+    projection = {'signplace':'signed','signslot':'signed',
+                  'absplace':'absolute','absslot':'absolute'}.get(mode)
+    if projection:
+        mode = 'splitslot' if mode.endswith('slot') else 'splitplace'
     split_bias = mode in ('splitplace','splitslot')
     mode = {'splitplace':'energyplace','splitslot':'energyslot'}.get(mode,mode)
     energy_bias = mode in ('energyplace','energyslot')
@@ -81,6 +85,7 @@ def setup(seed,width,outputs,mode):
     layers[-1].template = template
     layers[-1].delta_score = delta_score
     layers[-1].changes = changes
+    layers[-1].projection = projection
     layers[-1].split_bias = split_bias
     layers[-1].energy_bias = energy_bias
     layers[-1].basis = basis
@@ -214,13 +219,26 @@ def score_bias(layers,p,perm=None):
         return None
     pair = (basis if perm is None else basis[perm]),p[5]
     if layers[1].split_bias:
-        return (*pair,'split')
+        return (*pair,layers[1].projection or 'split')
     return (*pair,'energy') if layers[1].energy_bias else pair
 
 
 def energy_gate(v):
     sq = np.einsum('...d,...d->...',v,v)
     return sq/(1+sq)
+
+
+def amplitude_gate(v,kind,derivative=False):
+    inv = 1/np.sqrt(1+np.einsum('...d,...d->...',v,v))
+    z = v[...,0]*inv
+    gate = np.abs(z) if kind=='absolute' else z
+    if not derivative:
+        return gate
+    grad = (-z*inv**2)[...,None]*v
+    grad[...,0] += inv
+    if kind=='absolute':
+        grad *= np.sign(z)[...,None]  # symmetric subgradient at zero
+    return gate,grad
 
 
 def intrinsic_scores(v,params):
@@ -241,9 +259,10 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         score = intrinsic_scores(v,params)
         if bias is not None:
             basis,coef = bias[:2]
-            if len(bias)==3 and bias[2]=='split':
+            if len(bias)==3 and bias[2]!='energy':
                 static,slope = np.split(coef,2,axis=1)
-                score += basis@static.T+(2*energy_gate(v)-1)*(basis@slope.T)
+                gate = 2*energy_gate(v)-1 if bias[2]=='split' else amplitude_gate(v,bias[2])
+                score += basis@static.T+gate*(basis@slope.T)
             else:
                 offset = basis@coef.T
                 score += offset if len(bias)==2 else energy_gate(v)*offset
@@ -414,7 +433,12 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
             beta,q = params
             if bias is not None:
                 basis,coef = bias[:2]
-                if len(bias)==3 and bias[2]=='split':
+                if len(bias)==3 and bias[2] in ('signed','absolute'):
+                    gate,grad = amplitude_gate(v,bias[2],True)
+                    slope = coef[:,basis.shape[1]:]
+                    dv += (ds*(basis@slope.T))[...,None]*grad
+                    extra.append(np.hstack((ds.sum(0).T@basis,(ds*gate).sum(0).T@basis)))
+                elif len(bias)==3 and bias[2]=='split':
                     gate = energy_gate(v)
                     slope = coef[:,basis.shape[1]:]
                     dv += (4*ds*(basis@slope.T)*(1-gate)**2)[...,None]*v

@@ -4,13 +4,14 @@ from src import interactions as m
 from src.place import variants
 from src.place_energy import dynamic
 from src.place_split import split_modes
+from src.place_sign import signed
 
 
 class Position(unittest.TestCase):
     def test_label_bias(self):
         rng = np.random.default_rng(58)
         x,y = rng.random((4,14,14)),np.arange(4)
-        for w,o,k in variants+dynamic+split_modes:
+        for w,o,k in variants+dynamic+split_modes+signed:
             layers,p = m.setup(77,w,o,k)
             ref,q = m.setup(77,w,o,'dualchange')
             np.testing.assert_array_equal(m.forward(layers,p,x)[0],m.forward(ref,q,x)[0])
@@ -28,7 +29,13 @@ class Position(unittest.TestCase):
             if tail:
                 energy = (r*r).sum(-1).reshape(4,4*w,o)
                 gate = energy/(1+energy)
-            if tail==['split']:
+            if layers[1].projection:
+                base,slope = np.split(coef,2,axis=1)
+                z = r[...,0].reshape(4,4*w,o)/np.sqrt(1+energy)
+                if layers[1].projection=='absolute':
+                    z = np.abs(z)
+                expected = plain*np.exp(basis@base.T+z*(basis@slope.T))
+            elif tail==['split']:
                 base,slope = np.split(coef,2,axis=1)
                 # Independent reference via the weak and strong endpoints.
                 expected = plain*np.exp((1-gate)*(basis@(base-slope).T)+gate*(basis@(base+slope).T))
@@ -82,3 +89,17 @@ class Position(unittest.TestCase):
                 dr = m.pullback(values,params,a,corr,dc,bias=bias)[0]
                 other = m.pullback(values,params,expected[1],expected[0],dc,bias=ref)[0]
                 np.testing.assert_allclose(dr,other,atol=1e-12)
+
+    def test_amplitude_parity(self):
+        rng = np.random.default_rng(61)
+        v = rng.normal(size=(20,6))
+        v[0] = 0
+        v[1,0] = 0
+        direction = rng.normal(size=v.shape)
+        for kind,parity in [('signed',-1),('absolute',1)]:
+            z,dz = m.amplitude_gate(v,kind,True)
+            np.testing.assert_allclose(m.amplitude_gate(-v,kind),parity*z)
+            self.assertTrue(np.all(np.abs(z)<1))
+            diff = (m.amplitude_gate(v+1e-6*direction,kind)-
+                    m.amplitude_gate(v-1e-6*direction,kind))/2e-6
+            np.testing.assert_allclose(diff,(direction*dz).sum(-1),atol=1e-6)
