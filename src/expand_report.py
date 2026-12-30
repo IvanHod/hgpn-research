@@ -79,7 +79,7 @@ def report(tag):
                 item['alpha'] = [np.mean(r['alpha']) for r in p]
                 item['alpha_sd'] = [np.std(r['alpha']) for r in p]
                 item['max_mass'] = np.mean([r['max_mass'] for r in p])
-                for key in ('average','equal','global'):
+                for key in ('average','equal','global_competition','nonnegative','reversed_gain'):
                     item[key] = 100*np.mean([r[key]['acc'] for r in p])
             if windows and not gains and k in ('dualchange','windowmass'):
                 for key in ('max_mass','mass95','global_peak','flip'):

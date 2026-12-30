@@ -67,8 +67,11 @@ def audit(tag,expected=24,doc=None):
             mass = cache[-1].reshape(len(x),4,w,o).sum(2)
             np.testing.assert_allclose(mass.sum(1),1,atol=1e-12)
             rows[-1].update(alpha=p[5].tolist(),max_mass=mass.max(1).mean())
-            for key,val in [('equal',0.),('global',1.),('average',p[5].mean())]:
-                fixed = m.aggregate(r,params,gain=np.array([val]))[0]
+            # Preserve coefficient dispersion while breaking its assignment to outputs.
+            alternatives = dict(equal=0., global_competition=1., average=p[5].mean(),
+                                nonnegative=p[5].clip(0), reversed_gain=p[5][::-1])
+            for key,val in alternatives.items():
+                fixed = m.aggregate(r,params,gain=np.atleast_1d(val))[0]
                 u = p[2]+1.2*m.sigmoid(p[3])*fixed
                 pred = (layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]).argmax(1)
                 rows[-1][key] = metrics(y,pred)
