@@ -68,3 +68,15 @@ def ablate(layers,p,q,reference,y):
         ce = (np.logaddexp.reduce(z,axis=1)-z[np.arange(len(y)),y]).mean()
         result[key] = dict(acc=(z.argmax(1)==y).mean(),ce=ce)
     return result
+
+
+if __name__=='__main__':
+    from .run import save
+    from .span_run import seeds
+    examples = list(trials())
+    rows = []
+    for seed in seeds:
+        layers,p = s.setup(seed,True,False)
+        for two in (False,True):
+            rows.append(dict(seed=seed,two=two,trials=composition(layers,p,two,examples)))
+    save('refit_init.json',rows)

@@ -1,4 +1,4 @@
-"""OPENBLAS_NUM_THREADS=1 python -m src.refit_run base|one|AC|AD."""
+"""OPENBLAS_NUM_THREADS=1 python -m src.refit_run base|one|repeat|AC|AD."""
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from . import subspace as s,compare,interact_run
@@ -18,8 +18,8 @@ def main(tag):
     if tag=='base':
         interact_run.CASES[name] = (103000,seeds)
         return interact_run.main(name,controls)
-    one = tag=='one'
-    base = 102000 if tag=='AC' else 103000
+    one = tag in ('one','repeat')
+    base = 102000 if tag in ('AC','repeat') else 103000
     splits = [base+i for i in (1,2,3)]
     ds,images,safe = compare.dataset(splits)
     if one:
