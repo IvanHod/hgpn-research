@@ -71,7 +71,7 @@ def setup(seed,geo,raw):
     return layers,p
 
 
-def forward(layers,p,x):
+def first_score(layers,p,x):
     first,last = layers
     q,c = h.adapt(first,p[0],p[1],split(x).reshape(-1,49))
     f,j = first.fields(q)
@@ -84,6 +84,12 @@ def forward(layers,p,x):
     jac = restrict(jac.swapaxes(0,1))
     score,dg,cache = fit_score(b,g,last.geo)
     grad = np.einsum('btpo,dtpo->bod',dg,jac)
+    return c,b,norm,j,g,jac,score,dg,cache,grad
+
+
+def forward(layers,p,x):
+    c,b,norm,j,g,jac,score,dg,cache,grad = first_score(layers,p,x)
+    last = layers[1]
     z = p[2]+4*sigmoid(p[3])*grad
     features = last.features(z).reshape(len(x),-1)
     return features@p[-2]+p[-1],(c,z,features,b,norm,j,g,jac,score,dg,cache,grad)
