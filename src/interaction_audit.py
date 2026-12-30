@@ -38,7 +38,7 @@ def audit(tag,expected=24,doc=None):
             rp = r.reshape(len(x),4*w,o,6)[:,perm].reshape(r.shape)
             coords = m.centers(w)[perm]
         perm_params = (params[0],params[1][:,perm]) if layers[1].intrinsic else params
-        err = np.abs(m.aggregate(rp,perm_params,coords=coords,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special)[0]-corr).max()
+        err = np.abs(m.aggregate(rp,perm_params,labels=np.repeat(np.arange(4),w)[perm],coords=coords,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass)[0]-corr).max()
         if grouped or layers[1].intrinsic or cache[-1].ndim==4 or k in ('mean','set','unit_set','mag_set','shared_set','spread_set','pooled_set'):
             assert err < 1e-10
         pair = np.repeat(p[0][:1],2,axis=0)
@@ -58,11 +58,30 @@ def audit(tag,expected=24,doc=None):
             if layers[1].delta_score:
                 qp = np.concatenate((qp,params[1][:1,:,6:]),axis=-1)
             pair_params = (params[0],qp)
-        residual = np.linalg.norm(m.aggregate(v,pair_params,keep,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special)[0])
+        residual = np.linalg.norm(m.aggregate(v,pair_params,keep,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass)[0])
         if k == 'mean':
             assert residual < 1e-10
         rows.append(dict(width=w,kind=k,seed=s,perm_max=err,pair_norm=residual,
                          reverse=row['reverse'],remove=np.mean(row['removal'],0).tolist()))
+        if tag.startswith('window_mass') and k in ('dualchange','windowmass'):
+            # Hold trained weights fixed while switching only window competition.
+            a = cache[-1]
+            mass = a.reshape(len(x),4,w,o).sum(2)
+            np.testing.assert_allclose(mass.sum(1),1,atol=1e-12)
+            if layers[1].local_mass:
+                np.testing.assert_allclose(mass,.25,atol=1e-12)
+            swapped,alt = m.aggregate(r,params,local_mass=not layers[1].local_mass)
+            global_a,local_a = (alt,a) if layers[1].local_mass else (a,alt)
+            grouped_a = global_a.reshape(len(x),4,w,o)
+            group_mass = grouped_a.sum(2)
+            np.testing.assert_allclose(grouped_a/(4*group_mass[:,:,None]),
+                                       local_a.reshape(grouped_a.shape),atol=1e-12)
+            u = p[2]+1.2*m.sigmoid(p[3])*swapped
+            pred = (layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]).argmax(1)
+            rows[-1].update(window_means=mass.mean((0,2)).tolist(),
+                            max_mass=mass.max(1).mean(),mass95=np.quantile(mass.max(1),.95),
+                            global_peak=group_mass.max(1).mean(),
+                            swapped=metrics(y,pred),flip=(pred!=z.argmax(1)).mean())
         if tag.startswith('expand_inputs'):
             # Exact change in correction after removing i and renormalizing.
             weights = cache[-1][:100]
@@ -110,7 +129,7 @@ def audit(tag,expected=24,doc=None):
             rows[-1].update(equal_pair=float(np.linalg.norm(pair-zero)),
                             without_spread=metrics(y,logits.argmax(1)),
                             gain_rms=np.sqrt(np.mean(params[:,-n:]**2,0)).tolist())
-        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord','heads','paired_heads','expand','identity','template','delta','dualchange')):
+        if tag.startswith(('focus','mag','shared','spread','support','joint','contrast','diagonal','coord','heads','paired_heads','expand','identity','template','delta','dualchange','window_mass')):
             a = cache[-1]
             entropy = -(a*np.log(a.clip(1e-300))).sum(1)
             rows[-1].update(entropy=entropy.mean(),effective=np.exp(entropy).mean(),
@@ -125,8 +144,8 @@ def audit(tag,expected=24,doc=None):
                 rows[-1].update(mean_weights=metrics(y,logits.argmax(1)),
                                tv=.5*np.abs(a-shared).sum(1).mean(),
                                effective_by_coord=np.exp(entropy).mean((0,1)).tolist())
-                np.testing.assert_array_equal(m.aggregate(0*v,params,keep,special=layers[1].index_special)[0],0)
-        if tag.startswith(('wide','expand')):
+                np.testing.assert_array_equal(m.aggregate(0*v,params,keep,special=layers[1].index_special,local_mass=layers[1].local_mass)[0],0)
+        if tag.startswith(('wide','expand','window_mass')):
             rows[-1]['outputs'] = o
             if k == 'ordered' and tag.startswith('wide'):
                 # Intervention on the very same checkpoint. No retraining.

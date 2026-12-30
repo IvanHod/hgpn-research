@@ -33,6 +33,9 @@ def groups(special,d):
 
 
 def setup(seed,width,outputs,mode):
+    local = mode=='windowmass'
+    if local:
+        mode = 'dualchange'
     template = mode=='template'
     descriptor_only = mode=='descriptor'
     paired = mode in ('dualchange','dualstate')
@@ -63,6 +66,7 @@ def setup(seed,width,outputs,mode):
     layers[-1].template = template
     layers[-1].delta_score = delta_score
     layers[-1].changes = changes
+    layers[-1].local_mass = local
     layers[-1].spread = component if spread else False
     layers[-1].shared = shared
     layers[-1].index_special = index
@@ -177,7 +181,7 @@ def state_weights(beta):
     return out
 
 
-def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None):
+def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None,local_mass=False,labels=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if params is None:
@@ -212,6 +216,20 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
         if not np.any(keep):
             raise ValueError('empty set')
         score[:,~keep] = -np.inf
+    if local_mass:
+        # Each nonempty window retains mass 1/t. Empty windows contribute zero.
+        if labels is not None:
+            order = np.argsort(labels,kind='stable')
+            np.testing.assert_array_equal(labels[order],np.repeat(np.arange(t),w))
+            score = score[:,order]
+        grouped = score.reshape(b,t,w,o)
+        peak = grouped.max(2,keepdims=True)
+        weights = np.exp(grouped-np.where(np.isneginf(peak),0,peak))
+        weights /= t*np.maximum(weights.sum(2,keepdims=True),1.)
+        a = weights.reshape(b,t*w,o)
+        if labels is not None:
+            a = a[:,np.argsort(order)]
+        return 4*np.einsum('bio,biod->bod',a,v),a
     a = np.exp(score-score.max(1,keepdims=True))
     a /= a.sum(1,keepdims=True)
     if special is not None:
@@ -268,7 +286,7 @@ def component_stats(r,a,mu,component):
     return z,score,var,np.sqrt(var+1e-6)
 
 
-def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=None):
+def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=None,local_mass=False):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if a.ndim==4:
@@ -310,6 +328,11 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
                 dv = dv+base*z*(gain/sigma)[:,None]
                 ds += 2*a*np.einsum('biod,bod->bio',score-var[:,None],dc*gain/sigma)
             dgain = sum(gradients) if spread=='tied' else np.hstack(gradients)
+        elif local_mass:
+            local = a.reshape(b,t,w,o)
+            center = t*np.einsum('btwo,btwod->btod',local,r)
+            ds = 4*local*np.einsum('btwod,bod->btwo',r-center[:,:,None],dc)
+            ds = ds.reshape(b,t*w,o)
         else:
             ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
         if isinstance(params,tuple):
@@ -360,7 +383,7 @@ def forward(layers,p,x):
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
-        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special)
+        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass)
         z = p[2]+1.2*sigmoid(p[3])*corr
         cache = fields,j,r,probes,params,corr,a
     features = layers[-1].features(z).reshape(len(x),-1)
@@ -375,7 +398,7 @@ def backward(layers,p,x,y):
         fields,j,r,probes,params,corr,a = cache
         s = sigmoid(p[3])
         du = (d*corr).sum(0)*1.2*s*(1-s)
-        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special)
+        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass)
         if layers[1].shared:
             dp = extra[0]
             extra = [np.delete(dp,6,axis=1),dp[:,6].sum(keepdims=True)]

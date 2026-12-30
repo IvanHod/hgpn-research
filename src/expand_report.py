@@ -25,8 +25,13 @@ def predict(row,x,y):
 def report(tag):
     doc = json.loads((out/(tag+'.json')).read_text())
     rows = doc['runs']
-    inputs = tag.startswith('expand_inputs')
-    if inputs:
+    windows = tag.startswith('window_mass')
+    inputs = tag.startswith('expand_inputs') or windows
+    if windows:
+        from .window_mass import baseline,local
+        controls,new = baseline,local
+        sources = ('expand_inputs_base','expand_inputs_check') if tag=='window_mass' else ('window_mass_base',)
+    elif inputs:
         controls,new = expand_inputs.controls,expand_inputs.variants
         sources = ('dualchange_base','dualchange_check') if tag=='expand_inputs' else ('expand_inputs_base',)
     else:
@@ -49,7 +54,7 @@ def report(tag):
         right[w,o,k] = hits = np.stack(correct)
         a = 100*hits.mean(1)
         cost = mac(w,o,k)+24*w*o*{'phasehead':2,'phasefreq':3}.get(k,0)
-        if k=='dualchange':
+        if k in ('dualchange','windowmass'):
             cost += 22*4*w*o
         cm = np.sum([r['full']['cm'] for r in group],0)
         item = dict(model=k+str(w if inputs else o or w),params=group[0]['params'],mac=cost,
@@ -65,10 +70,19 @@ def report(tag):
                 item[j] = 100*np.mean([r[j][1] for r in p])
             if inputs:
                 item['effective'] = np.mean([r['effective'] for r in p])
+            if windows and k in ('dualchange','windowmass'):
+                for key in ('max_mass','mass95','global_peak','flip'):
+                    item[key] = np.mean([r[key] for r in p])
+                item['swapped'] = 100*np.mean([r['swapped']['acc'] for r in p])
+                print('peak, p95, implicit global peak, swapped',item['max_mass'],item['mass95'],
+                      item['global_peak'],item['swapped'])
         print(item['model'],np.round(a,3),round(item['pr'],2),item['errors'])
         if (w,o,k) in new:
             narrow = (8,32,k) if inputs else (8,16,k)
             refs = [narrow,(8,0,'single'),(16,0,'single'),(w,32,'mean')]
+            if windows:
+                narrow = (w,32,'dualchange')
+                refs = [narrow,(8,0,'single'),(16,0,'single')]+[(w,32,j) for j in ('mean','set','ordered')]
             if inputs and k=='dualchange':
                 refs.extend([(16,32,'set'),(16,32,'ordered')])
             for base in refs:
@@ -82,6 +96,10 @@ def report(tag):
                 item[key] = dict(delta_pp=delta.tolist(),fixed=fixed.tolist(),lost=lost.tolist())
                 if base==narrow:
                     print(key,delta.round(3),fixed,lost)
+                    if windows:
+                        from .input_intervals import intervals
+                        item[key].update(intervals(hits,ref,y))
+                        print('conditional interval',item[key]['percentile95'])
         summary.append(item)
     print('boundary',sum(r['epoch']==40 for r in rows),
           'peak',max(max(h[-1] for h in r['history']) for r in rows))

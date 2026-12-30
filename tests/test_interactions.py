@@ -382,3 +382,29 @@ class Interactions(unittest.TestCase):
         np.testing.assert_array_equal(result['percentile95'],[0,0])
         result = intervals(np.tile(y==1,(3,1)),np.zeros_like(a),y)
         np.testing.assert_array_equal(result['percentile95'],[25,25])
+
+    def test_window_mass(self):
+        rng = np.random.default_rng(53)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        for w in (8,16):
+            l,p = m.setup(77,w,32,'windowmass')
+            for u,v in zip(p,m.setup(77,w,32,'dualchange')[1],strict=True):
+                np.testing.assert_array_equal(u,v)
+            p[4] += rng.normal(0,.12,p[4].shape)
+            cache = m.forward(l,p,x)[1][-1]
+            r,(beta,q),corr,a = cache[2],cache[4],cache[5],cache[6]
+            np.testing.assert_allclose(a.reshape(4,4,w,32).sum(2),.25,atol=1e-12)
+            labels = np.repeat(np.arange(4),w)
+            idx = rng.permutation(4*w)
+            rp = r.reshape(4,4*w,32,6)[:,idx].reshape(r.shape)
+            alt = m.aggregate(rp,(beta,q[:,idx]),local_mass=True,labels=labels[idx])[0]
+            np.testing.assert_allclose(alt,corr,atol=1e-12)
+            ref = sum(m.aggregate(r,(beta,q),labels==i)[0]/4 for i in range(4))
+            np.testing.assert_allclose(corr,ref,atol=1e-12)
+            for i,g in enumerate(m.backward(l,p,x,y)[1]):
+                v = rng.normal(size=g.shape)
+                def loss(e):
+                    t = p.copy()
+                    t[i] = p[i]+e*v
+                    return m.backward(l,t,x,y)[0]
+                self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
