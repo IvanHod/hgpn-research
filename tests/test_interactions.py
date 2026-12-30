@@ -383,6 +383,18 @@ class Interactions(unittest.TestCase):
         result = intervals(np.tile(y==1,(3,1)),np.zeros_like(a),y)
         np.testing.assert_array_equal(result['percentile95'],[25,25])
 
+    def test_common_roles(self):
+        ref = m.setup(77,8,32,'fixedmap')[1][5]
+        self.assertEqual(ref.sum(),16)
+        for seed in (77,88,99,111,122,133):
+            _,p = m.setup(seed,8,32,'learnmap')
+            _,q = m.setup(seed,8,32,'learnrole')
+            np.testing.assert_array_equal(p[5],ref)
+            self.assertTrue(np.any(ref!=q[5]))
+            for i in range(len(p)):
+                if i!=5:
+                    np.testing.assert_array_equal(p[i],q[i])
+
     def test_window_roles(self):
         from src.interact_run import frozen_gain
         rng = np.random.default_rng(55)
@@ -397,11 +409,11 @@ class Interactions(unittest.TestCase):
         local = m.aggregate(r,params,local_mass=True)[0]
         glob = m.aggregate(r,params)[0]
         np.testing.assert_allclose(corr,np.where(p[5][:,None],glob,local),atol=1e-12)
-        for mode in ('fixedrole','halfrole','learnrole'):
+        for mode in ('fixedrole','halfrole','learnrole','fixedmap','learnmap'):
             l,p = m.setup(111,8,32,mode)
-            obj = m.backward if mode=='learnrole' else frozen_gain
+            obj = m.backward if mode.startswith('learn') else frozen_gain
             for i,g in enumerate(obj(l,p,x,y)[1]):
-                if i==5 and mode!='learnrole':
+                if i==5 and not mode.startswith('learn'):
                     np.testing.assert_array_equal(g,0)
                     continue
                 v = rng.normal(size=g.shape)

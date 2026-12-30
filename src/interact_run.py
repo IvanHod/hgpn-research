@@ -16,7 +16,7 @@ def frozen_gain(layers,p,x,y):
 
 def train(seed,w,o,mode,ds):
     layers,p = m.setup(seed,w,o,mode)
-    objective = frozen_gain if mode in ('fixedrole','halfrole') else m.backward
+    objective = frozen_gain if mode in ('fixedrole','fixedmap','halfrole') else m.backward
     q,r = fit(layers,seed,ds,initial=p,objective=objective,predict=m.forward,
               shuffle_seed=17001,epochs=40,lr=.025)
     return seed,w,o,mode,q,r
@@ -58,7 +58,7 @@ def main(tag,grid=None):
                 def fn(x):
                     return m.forward(layers,p,x)[0]
                 row = compare.evaluate(mode,seed,p,fn,r,images,safe)
-                if mode in ('fixedrole','halfrole'):
+                if mode in ('fixedrole','fixedmap','halfrole'):
                     np.testing.assert_array_equal(p[5],m.setup(seed,w,o,mode)[1][5])
                     row['fixed'] = p[5].size
                     row['params'] -= row['fixed']

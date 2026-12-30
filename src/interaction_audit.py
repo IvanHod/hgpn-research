@@ -70,7 +70,7 @@ def audit(tag,expected=24,doc=None):
             # Preserve coefficient dispersion while breaking its assignment to outputs.
             alternatives = dict(equal=0., global_competition=1., average=p[5].mean(),
                                 nonnegative=p[5].clip(0), reversed_gain=p[5][::-1])
-            if k in ('learnrole','fixedrole'):
+            if k in ('learnrole','fixedrole','learnmap','fixedmap'):
                 initial = m.setup(s,w,o,k)[1][5]
                 alternatives.update(initial=initial,opposite=1-initial)
                 rows[-1]['group_means'] = [p[5][initial==i].mean() for i in (0,1)]
@@ -80,6 +80,21 @@ def audit(tag,expected=24,doc=None):
                 u = p[2]+1.2*m.sigmoid(p[3])*fixed
                 pred = (layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]).argmax(1)
                 rows[-1][key] = metrics(y,pred)
+                if key=='initial' and tag.startswith('roles_cross') and k.startswith('learn'):
+                    # Linear classifier: each harmonic's exact separate logit change.
+                    actual = p[2]+1.2*m.sigmoid(p[3])*corr
+                    df = layers[1].features(u)-layers[1].features(actual)
+                    delta = np.einsum('bod,odc->boc',df,p[-2].reshape(o,-1,4))
+                    np.testing.assert_array_equal((z+delta.sum(1)).argmax(1),pred)
+                    single = (z[:,None]+delta).argmax(2)
+                    changed = (single!=z.argmax(1)[:,None]).mean(0)
+                    shift = np.abs(p[5]-initial)
+                    rms = np.sqrt(np.square(r).mean((0,1,2,4)))
+                    rows[-1].update(abs_shift=shift.tolist(),response_rms=rms.tolist(),
+                                    flip_one=changed.tolist(),
+                                    errors_one=(single!=y[:,None]).sum(0).tolist(),
+                                    shift_flip=np.corrcoef(shift,changed)[0,1],
+                                    shift_response=np.corrcoef(shift,rms)[0,1])
                 if key=='average' and p[5].size==1:
                     np.testing.assert_array_equal(pred,z.argmax(1))
         if tag.startswith('window_mass') and k in ('dualchange','windowmass'):

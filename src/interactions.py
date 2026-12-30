@@ -34,7 +34,8 @@ def groups(special,d):
 
 def setup(seed,width,outputs,mode):
     local = mode=='windowmass'
-    split_roles = mode in ('fixedrole','learnrole')
+    common_map = mode in ('fixedmap','learnmap')
+    split_roles = common_map or mode in ('fixedrole','learnrole')
     gain_mode = split_roles or mode in ('sharedgain','outputgain','halfrole')
     common = mode in ('sharedgain','halfrole')
     if local or gain_mode:
@@ -100,7 +101,7 @@ def setup(seed,width,outputs,mode):
             if gain_mode:
                 if split_roles:
                     assert outputs%2==0
-                    p.append(np.random.default_rng(seed+55000).permutation(np.tile([0.,1.],outputs//2)))
+                    p.append(np.random.default_rng(56000 if common_map else seed+55000).permutation(np.tile([0.,1.],outputs//2)))
                 else:
                     p.append(np.full(1 if common else outputs,.5))
             if shared:
