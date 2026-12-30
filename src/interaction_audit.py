@@ -64,12 +64,26 @@ def audit(tag,expected=24,doc=None):
         rows.append(dict(width=w,kind=k,seed=s,perm_max=err,pair_norm=residual,
                          reverse=row['reverse'],remove=np.mean(row['removal'],0).tolist()))
         if layers[1].basis is not None:
-            basis,coef = m.score_bias(layers,p)
+            basis,coef,*tail = m.score_bias(layers,p)
             rows[-1]['bias_rms'] = np.sqrt(np.mean((basis@coef.T)**2))
             # Change only labels. Keep physical projections and descriptors fixed.
-            for key,b in [('disabled',None),('opposite',(basis[::-1],coef)),
-                          ('unpaired',(basis[perm],coef))]:
-                fixed = m.aggregate(r,params,bias=b)[0]
+            alternatives = dict(disabled=None,opposite=(basis[::-1],coef,*tail),
+                                unpaired=(basis[perm],coef,*tail))
+            if tail:
+                values = r.reshape(len(x),4*w,o,6)
+                gate = m.energy_gate(values)
+                rows[-1].update(gate_mean=gate.mean(),gate_sd=gate.std(),
+                                gate_weighted=(cache[-1]*gate).sum(1).mean())
+                alternatives.update(static=(basis,coef),pooled=None)
+            for key,b in alternatives.items():
+                if key=='pooled':
+                    # Hold the per-image/output mean gate fixed across inputs.
+                    scores = m.intrinsic_scores(values,params)+gate.mean(1,keepdims=True)*(basis@coef.T)
+                    weights = np.exp(scores-scores.max(1,keepdims=True))
+                    weights /= weights.sum(1,keepdims=True)
+                    fixed = 4*np.einsum('bio,biod->bod',weights,values)
+                else:
+                    fixed = m.aggregate(r,params,bias=b)[0]
                 u = p[2]+1.2*m.sigmoid(p[3])*fixed
                 pred = (layers[1].features(u).reshape(len(x),-1)@p[-2]+p[-1]).argmax(1)
                 rows[-1][key] = metrics(y,pred)

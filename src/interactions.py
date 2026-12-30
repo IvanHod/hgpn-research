@@ -38,6 +38,8 @@ def setup(seed,width,outputs,mode):
     split_roles = common_map or mode in ('fixedrole','learnrole')
     gain_mode = split_roles or mode in ('sharedgain','outputgain','halfrole')
     common = mode in ('sharedgain','halfrole')
+    energy_bias = mode in ('energyplace','energyslot')
+    mode = {'energyplace':'place','energyslot':'slotgroup'}.get(mode,mode)
     basis = None
     if mode in ('place','place_xy','slotgroup'):
         xy = 2*centers(width)
@@ -77,6 +79,7 @@ def setup(seed,width,outputs,mode):
     layers[-1].template = template
     layers[-1].delta_score = delta_score
     layers[-1].changes = changes
+    layers[-1].energy_bias = energy_bias
     layers[-1].basis = basis
     layers[-1].gain_mode = gain_mode
     layers[-1].local_mass = local
@@ -206,7 +209,13 @@ def score_bias(layers,p,perm=None):
     basis = layers[1].basis
     if basis is None:
         return None
-    return (basis if perm is None else basis[perm]),p[5]
+    pair = (basis if perm is None else basis[perm]),p[5]
+    return (*pair,'energy') if layers[1].energy_bias else pair
+
+
+def energy_gate(v):
+    sq = np.einsum('...d,...d->...',v,v)
+    return sq/(1+sq)
 
 
 def intrinsic_scores(v,params):
@@ -226,8 +235,9 @@ def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=Non
     elif isinstance(params,tuple):
         score = intrinsic_scores(v,params)
         if bias is not None:
-            basis,coef = bias
-            score += basis@coef.T
+            basis,coef = bias[:2]
+            offset = basis@coef.T
+            score += offset if len(bias)==2 else energy_gate(v)*offset
     elif special is not None:
         assert params.shape==(o,1+np.size(special),d)
         score = np.einsum('biok,ojk->bioj',v,params)
@@ -394,7 +404,14 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
         if isinstance(params,tuple):
             beta,q = params
             if bias is not None:
-                extra.append(ds.sum(0).T@bias[0])
+                basis,coef = bias[:2]
+                if len(bias)==3:
+                    gate = energy_gate(v)
+                    # d gate / d v = 2 v / (1 + ||v||^2)^2
+                    dv += (2*ds*(basis@coef.T)*(1-gate)**2)[...,None]*v
+                    extra.append((ds*gate).sum(0).T@basis)
+                else:
+                    extra.append(ds.sum(0).T@basis)
             dg = np.einsum('bio,bik->ok',ds,score_descriptor(q,beta))
             direct = score_descriptor(q,beta,ds@beta[:,6 if beta.shape[1]>8 else 0:])
             if beta.shape[1]==8:
