@@ -38,7 +38,14 @@ def setup(seed,width,outputs,mode):
     split_roles = common_map or mode in ('fixedrole','learnrole')
     gain_mode = split_roles or mode in ('sharedgain','outputgain','halfrole')
     common = mode in ('sharedgain','halfrole')
-    if local or gain_mode:
+    basis = None
+    if mode in ('place','place_xy','slotgroup'):
+        xy = 2*centers(width)
+        if mode=='slotgroup':
+            assert width%4==0
+            xy = np.tile(2*centers(width//4),(4,1))
+        basis = xy if mode=='place_xy' else np.column_stack((xy,xy.prod(1)))
+    if local or gain_mode or basis is not None:
         mode = 'dualchange'
     template = mode=='template'
     descriptor_only = mode=='descriptor'
@@ -70,6 +77,7 @@ def setup(seed,width,outputs,mode):
     layers[-1].template = template
     layers[-1].delta_score = delta_score
     layers[-1].changes = changes
+    layers[-1].basis = basis
     layers[-1].gain_mode = gain_mode
     layers[-1].local_mass = local
     layers[-1].spread = component if spread else False
@@ -98,6 +106,8 @@ def setup(seed,width,outputs,mode):
             if descriptor_only:
                 params = np.zeros((outputs,8))
             p.append(params)
+            if basis is not None:
+                p.append(np.zeros((outputs,basis.shape[1])))
             if gain_mode:
                 if split_roles:
                     assert outputs%2==0
@@ -192,6 +202,13 @@ def state_weights(beta):
     return out
 
 
+def score_bias(layers,p,perm=None):
+    basis = layers[1].basis
+    if basis is None:
+        return None
+    return (basis if perm is None else basis[perm]),p[5]
+
+
 def intrinsic_scores(v,params):
     d = v.shape[-1]
     beta,q = params
@@ -201,13 +218,16 @@ def intrinsic_scores(v,params):
     return score
 
 
-def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None,local_mass=False,labels=None,gain=None):
+def aggregate(r,params,keep=None,unit=False,radial=False,spread=False,coords=None,special=None,local_mass=False,labels=None,gain=None,bias=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if params is None:
         score = np.zeros((b,t*w,o))
     elif isinstance(params,tuple):
         score = intrinsic_scores(v,params)
+        if bias is not None:
+            basis,coef = bias
+            score += basis@coef.T
     elif special is not None:
         assert params.shape==(o,1+np.size(special),d)
         score = np.einsum('biok,ojk->bioj',v,params)
@@ -310,7 +330,7 @@ def component_stats(r,a,mu,component):
     return z,score,var,np.sqrt(var+1e-6)
 
 
-def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=None,local_mass=False,gain=None):
+def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=None,local_mass=False,gain=None,bias=None):
     b,t,w,o,d = r.shape
     v = r.reshape(b,t*w,o,d)
     if a.ndim==4:
@@ -373,6 +393,8 @@ def pullback(r,params,a,corr,dc,unit=False,radial=False,spread=False,special=Non
             ds = 4*a*np.einsum('biod,bod->bio',v-corr[:,None]/4,dc)
         if isinstance(params,tuple):
             beta,q = params
+            if bias is not None:
+                extra.append(ds.sum(0).T@bias[0])
             dg = np.einsum('bio,bik->ok',ds,score_descriptor(q,beta))
             direct = score_descriptor(q,beta,ds@beta[:,6 if beta.shape[1]>8 else 0:])
             if beta.shape[1]==8:
@@ -419,7 +441,7 @@ def forward(layers,p,x):
         if layers[1].shared:
             # Expand a single optimizer coordinate only for pairwise evaluation.
             params = np.insert(p[4],6,p[5][0],axis=1)
-        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass,gain=p[5] if layers[1].gain_mode else None)
+        corr,a = aggregate(r,params,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass,gain=p[5] if layers[1].gain_mode else None,bias=score_bias(layers,p))
         z = p[2]+1.2*sigmoid(p[3])*corr
         cache = fields,j,r,probes,params,corr,a
     features = layers[-1].features(z).reshape(len(x),-1)
@@ -434,7 +456,7 @@ def backward(layers,p,x,y):
         fields,j,r,probes,params,corr,a = cache
         s = sigmoid(p[3])
         du = (d*corr).sum(0)*1.2*s*(1-s)
-        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass,gain=p[5] if layers[1].gain_mode else None)
+        dr,extra = pullback(r,params,a,corr,d*1.2*s,unit=layers[1].unit,radial=layers[1].radial,spread=layers[1].spread,special=layers[1].index_special,local_mass=layers[1].local_mass,gain=p[5] if layers[1].gain_mode else None,bias=score_bias(layers,p))
         if layers[1].shared:
             dp = extra[0]
             extra = [np.delete(dp,6,axis=1),dp[:,6].sum(keepdims=True)]

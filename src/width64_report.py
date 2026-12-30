@@ -9,25 +9,33 @@ from .input_intervals import intervals
 
 def report(split):
     tag = 'width64_'+split
+    source = 'roles_cross_W' if split=='W' else 'width64_base'
+    refs = {k+'64':[k+'32','single8','single16','mean64','ordered64','set64','dualchange64']
+            for k in rules}
+    compare(tag,source,wide,refs)
+
+
+def compare(tag,source,new,refs):
     doc = json.loads((out/(tag+'.json')).read_text())
-    old = json.loads((out/('roles_cross_W.json' if split=='W' else 'width64_base.json')).read_text())
+    old = json.loads((out/(source+'.json')).read_text())
     for key in ('safe','splits','shuffle'):
         assert old[key]==doc[key]
     rows = doc['runs']
-    assert len(rows)==3*len(wide)
+    assert len(rows)==3*len(new)
     rows.extend(r for r in old['runs'] if case(r) in controls)
-    probes = audit(tag,3*len(controls+wide),doc)
+    probes = audit(tag,3*len(controls+new),doc)
     save(tag+'_audit.json',probes)
     x,y = dataset(doc['splits'])[1]['base']
     hits,models = {},{}
-    for w,o,k in controls+wide:
+    for w,o,k in controls+new:
         group = [r for r in rows if case(r)==(w,o,k)]
         assert tuple(r['seed'] for r in group)==seeds
         name = k+str(o or w)
         correct,pr = zip(*(predict(r,x,y) for r in group))
         hits[name] = h = np.stack(correct)
         acc = 100*h.mean(1)
-        cost = mac(w,o,k)+22*4*w*o*(k in ('dualchange','outputgain'))
+        basis = {'place':3,'place_xy':2,'slotgroup':3}.get(k,0)
+        cost = mac(w,o,k)+4*w*o*(22*int(k in ('dualchange','outputgain') or basis>0)+basis)
         cm = np.sum([r['full']['cm'] for r in group],0)
         item = dict(acc=acc.mean(),sd=acc.std(ddof=1),by_seed=acc.tolist(),
                     pr=np.mean(pr),pr_seed=pr,features=6*(o or 4*w),
@@ -42,11 +50,15 @@ def report(split):
             for key in ('remove','reverse'):
                 item[key] = 100*np.mean([r[key][1] for r in p])
             item['effective'] = np.mean([r['effective'] for r in p])
+            if basis:
+                for key in ('disabled','opposite','unpaired'):
+                    item[key] = 100*np.mean([r[key]['acc'] for r in p])
+                    item[key+'_flip'] = 100*np.mean([r[key+'_flip'] for r in p])
+                item['bias_rms'] = np.mean([r['bias_rms'] for r in p])
         models[name] = item
     paired = {}
-    for k in rules:
-        a = k+'64'
-        for b in [k+'32','single8','single16','mean64','ordered64','set64','dualchange64']:
+    for a,baselines in refs.items():
+        for b in baselines:
             if a==b:
                 continue
             u,v = hits[a],hits[b]
