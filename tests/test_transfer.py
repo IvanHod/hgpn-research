@@ -35,3 +35,21 @@ class Transfer(unittest.TestCase):
             d = t.blind(self.l,self.p,0*self.x,h)
             np.testing.assert_allclose(d['adapted_best'],.5)
             np.testing.assert_allclose(d['initial_mean'],.5)
+
+    def test_swap_target(self):
+        from src.transfer_pair import paired
+        x = self.x[:2].copy()
+        a = paired(self.l,self.p,x,2)
+        x[:,2] = x[::-1,2].copy()
+        b = paired(self.l,self.p,x,2)
+        for k in a:
+            np.testing.assert_allclose(a[k],-b[k],atol=1e-12)
+        np.testing.assert_allclose(a['initial_mean'],0,atol=1e-12)
+
+    def test_seams(self):
+        from src.transfer_pair import paired
+        img = np.zeros((2,14,14))
+        img[0,6:8,6:8] = 1
+        for h in range(4):
+            d = paired(self.l,self.p,t.split(img),h)
+            self.assertGreater(d['seam'][0],0)
