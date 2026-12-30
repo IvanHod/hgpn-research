@@ -25,10 +25,18 @@ def predict(row,x,y):
 def report(tag):
     doc = json.loads((out/(tag+'.json')).read_text())
     rows = doc['runs']
-    gains = tag.startswith('window_gain')
+    roles = tag.startswith('roles')
+    gains = roles or tag.startswith('window_gain')
     windows = gains or tag.startswith('window_mass')
     inputs = tag.startswith('expand_inputs') or windows
-    if gains:
+    seeds = [77,88,99]
+    if roles:
+        from .window_roles import controls,variants,fresh
+        new = variants
+        sources = ('window_gain_base','window_gain_check') if tag=='roles' else ('roles_base',)
+        if tag=='roles_check':
+            seeds = list(fresh)
+    elif gains:
         from .window_gain import controls,variants
         new = variants
         sources = ('window_mass_base','window_mass_check') if tag=='window_gain' else ('window_gain_base',)
@@ -54,12 +62,12 @@ def report(tag):
     expanded = sorted(new,key=lambda t:(t[2]=='dualchange',t[2]!='mean'))
     for w,o,k in controls+expanded:
         group = [r for r in rows if case(r)==(w,o,k)]
-        assert [r['seed'] for r in group]==[77,88,99]
+        assert [r['seed'] for r in group]==seeds
         correct,rank = zip(*(predict(r,x,y) for r in group))
         right[w,o,k] = hits = np.stack(correct)
         a = 100*hits.mean(1)
         cost = mac(w,o,k)+24*w*o*{'phasehead':2,'phasefreq':3}.get(k,0)
-        if k in ('dualchange','windowmass','sharedgain','outputgain'):
+        if k in ('dualchange','windowmass','sharedgain','outputgain','halfrole','fixedrole','learnrole'):
             cost += 22*4*w*o
         cm = np.sum([r['full']['cm'] for r in group],0)
         item = dict(model=k+str(w if inputs else o or w),params=group[0]['params'],mac=cost,
@@ -75,7 +83,7 @@ def report(tag):
                 item[j] = 100*np.mean([r[j][1] for r in p])
             if inputs:
                 item['effective'] = np.mean([r['effective'] for r in p])
-            if k in ('sharedgain','outputgain'):
+            if k in ('sharedgain','outputgain','halfrole','fixedrole','learnrole'):
                 item['alpha'] = [np.mean(r['alpha']) for r in p]
                 item['alpha_sd'] = [np.std(r['alpha']) for r in p]
                 item['max_mass'] = np.mean([r['max_mass'] for r in p])
@@ -98,6 +106,12 @@ def report(tag):
                 refs.append((w,32,'windowmass'))
                 if k=='outputgain':
                     refs.append((w,32,'sharedgain'))
+            if roles:
+                refs.extend([(w,32,'sharedgain'),(w,32,'outputgain')])
+                if k!='halfrole':
+                    refs.append((w,32,'halfrole'))
+                if k=='learnrole':
+                    refs.append((w,32,'fixedrole'))
             if inputs and k=='dualchange':
                 refs.extend([(16,32,'set'),(16,32,'ordered')])
             for base in refs:
@@ -109,7 +123,7 @@ def report(tag):
                 delta = 100*(hits.mean(1)-ref.mean(1))
                 key = 'vs_'+base[2]+str(base[0] if inputs else base[1] or base[0])
                 item[key] = dict(delta_pp=delta.tolist(),fixed=fixed.tolist(),lost=lost.tolist())
-                if base==narrow or (gains and base[2] in ('windowmass','sharedgain')):
+                if roles or base==narrow or (gains and base[2] in ('windowmass','sharedgain')):
                     print(key,delta.round(3),fixed,lost)
                     if windows:
                         from .input_intervals import intervals

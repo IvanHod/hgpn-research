@@ -34,8 +34,9 @@ def groups(special,d):
 
 def setup(seed,width,outputs,mode):
     local = mode=='windowmass'
-    gain_mode = mode in ('sharedgain','outputgain')
-    common = mode=='sharedgain'
+    split_roles = mode in ('fixedrole','learnrole')
+    gain_mode = split_roles or mode in ('sharedgain','outputgain','halfrole')
+    common = mode in ('sharedgain','halfrole')
     if local or gain_mode:
         mode = 'dualchange'
     template = mode=='template'
@@ -97,7 +98,11 @@ def setup(seed,width,outputs,mode):
                 params = np.zeros((outputs,8))
             p.append(params)
             if gain_mode:
-                p.append(np.full(1 if common else outputs,.5))
+                if split_roles:
+                    assert outputs%2==0
+                    p.append(np.random.default_rng(seed+55000).permutation(np.tile([0.,1.],outputs//2)))
+                else:
+                    p.append(np.full(1 if common else outputs,.5))
             if shared:
                 p.append(np.zeros(1))
     rng = np.random.default_rng(seed+3000)

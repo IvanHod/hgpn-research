@@ -8,9 +8,16 @@ from .run import fit, save
 CASES = {'direct':(74000,(11,22,33)), 'direct_check':(75000,(44,55,66))}
 
 
+def frozen_gain(layers,p,x,y):
+    loss,grads = m.backward(layers,p,x,y)
+    grads[5] = np.zeros_like(p[5])
+    return loss,grads
+
+
 def train(seed,w,o,mode,ds):
     layers,p = m.setup(seed,w,o,mode)
-    q,r = fit(layers,seed,ds,initial=p,objective=m.backward,predict=m.forward,
+    objective = frozen_gain if mode in ('fixedrole','halfrole') else m.backward
+    q,r = fit(layers,seed,ds,initial=p,objective=objective,predict=m.forward,
               shuffle_seed=17001,epochs=40,lr=.025)
     return seed,w,o,mode,q,r
 
@@ -51,6 +58,10 @@ def main(tag,grid=None):
                 def fn(x):
                     return m.forward(layers,p,x)[0]
                 row = compare.evaluate(mode,seed,p,fn,r,images,safe)
+                if mode in ('fixedrole','halfrole'):
+                    np.testing.assert_array_equal(p[5],m.setup(seed,w,o,mode)[1][5])
+                    row['fixed'] = p[5].size
+                    row['params'] -= row['fixed']
                 row.update(width=w,outputs=o,weights=[v.tolist() for v in p])
                 if o:
                     row.update(probe(layers,p,images['base'][0][:100]))

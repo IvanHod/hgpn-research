@@ -383,6 +383,34 @@ class Interactions(unittest.TestCase):
         result = intervals(np.tile(y==1,(3,1)),np.zeros_like(a),y)
         np.testing.assert_array_equal(result['percentile95'],[25,25])
 
+    def test_window_roles(self):
+        from src.interact_run import frozen_gain
+        rng = np.random.default_rng(55)
+        x,y = rng.random((4,14,14)),np.arange(4)
+        l,p = m.setup(111,8,32,'fixedrole')
+        q = m.setup(111,8,32,'learnrole')[1]
+        for u,v in zip(p,q,strict=True):
+            np.testing.assert_array_equal(u,v)
+        np.testing.assert_array_equal(np.sort(p[5]),np.repeat([0.,1.],16))
+        cache = m.forward(l,p,x)[1][-1]
+        r,params,corr = cache[2],cache[4],cache[5]
+        local = m.aggregate(r,params,local_mass=True)[0]
+        glob = m.aggregate(r,params)[0]
+        np.testing.assert_allclose(corr,np.where(p[5][:,None],glob,local),atol=1e-12)
+        for mode in ('fixedrole','halfrole','learnrole'):
+            l,p = m.setup(111,8,32,mode)
+            obj = m.backward if mode=='learnrole' else frozen_gain
+            for i,g in enumerate(obj(l,p,x,y)[1]):
+                if i==5 and mode!='learnrole':
+                    np.testing.assert_array_equal(g,0)
+                    continue
+                v = rng.normal(size=g.shape)
+                def loss(e):
+                    t = p.copy()
+                    t[i] = p[i]+e*v
+                    return obj(l,t,x,y)[0]
+                self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*v).sum(),places=5)
+
     def test_window_gain(self):
         rng = np.random.default_rng(54)
         x,y = rng.random((4,14,14)),np.arange(4)
