@@ -49,9 +49,9 @@ def run(row,x,y):
 
 
 def main(stage):
-    base = {'first':174011,'repeat':174031}[stage]
+    base = {'first':174011,'repeat':174031,'reverse':174051}[stage]
     rows = read('visible_geo_unit')['runs']
-    raw,rank,y = map(np.stack,zip(*(pairs(i,include_raw=True) for i in range(base,base+7))))
+    raw,rank,y = map(np.stack,zip(*(pairs(i,include_raw=True,match_raw=stage=='reverse') for i in range(base,base+7))))
     result = dict(ids=np.arange(base,base+7),seeds=[r['seed'] for r in rows],y=y)
     with ProcessPoolExecutor(max_workers=3) as pool:
         for name,x in [('raw',raw),('rank',rank)]:

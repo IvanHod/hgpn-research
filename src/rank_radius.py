@@ -5,14 +5,14 @@ from .rank_layout import radial, run, ranked, connected, interval, read, save
 from .shapes import sample, render
 
 
-def pairs(seed, *, include_raw=False):
+def pairs(seed, *, include_raw=False, match_raw=False):
     rows = sample(1024,seed)
     labels = rows[:,0]
     take = (labels==1)|(labels==2)
     labels = labels[take]
     raw = render(rows[take],14)
     x = ranked(raw)
-    radius = radial(x)
+    radius = radial(raw if match_raw else x)
     ids = np.argsort(radius).reshape(-1,2)
     rng = np.random.default_rng(seed+1000)
     groups = []

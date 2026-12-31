@@ -24,3 +24,11 @@ class FactorTest(unittest.TestCase):
         np.testing.assert_allclose(m,margins(v[:,:,::-1],-y))
         v[-1] = 0
         np.testing.assert_allclose(m[:,:,0],margins(v,y)[:,:,0])
+
+    def test_reverse(self):
+        from src.pair_factor import radial
+        raw,x,y = pairs(174051,include_raw=True,match_raw=True)
+        np.testing.assert_array_equal(ranked(raw),x)
+        delta = (radial(raw[:,0])-radial(raw[:,1]))*y
+        self.assertEqual((delta>0).sum(),64)
+        self.assertLess(abs(delta).mean(),.002)
