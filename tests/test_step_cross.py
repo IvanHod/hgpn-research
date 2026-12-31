@@ -34,3 +34,14 @@ class StepTest(unittest.TestCase):
             v = np.eye(6)[i]*1e-6
             diff = (layers[0].fields(p[0]+v)[0]-layers[0].fields(p[0]-v)[0])/2e-6
             np.testing.assert_allclose(a['pixel']@diff.T,a['corr'][...,i],atol=1e-7)
+
+    def test_linearization(self):
+        from src.step_linear import features
+        layer = s.setup(701,True,False)[0][0]
+        p = list(map(np.asarray,read('visible_geo_unit')['runs'][0]['weights']))
+        x = np.random.default_rng(761).uniform(size=(4,14,14))
+        a = features(layer,p,x)
+        np.testing.assert_allclose(a['full'],a['linear']+a['residual'],atol=1e-12)
+        h = 1e-6
+        central = (features(layer,p,h*x)['full']-features(layer,p,-h*x)['full'])/(2*h)
+        np.testing.assert_allclose(central,a['linear'],atol=1e-7)
