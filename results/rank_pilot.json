@@ -1,0 +1,143 @@
+{
+  "raw": [
+    {
+      "seed": 172001,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.39839822303382655,
+      "mass_hit": 1.0
+    },
+    {
+      "seed": 172002,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.44733986598071446,
+      "mass_hit": 1.0
+    },
+    {
+      "seed": 172003,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.4550091690282426,
+      "mass_hit": 1.0
+    },
+    {
+      "seed": 172004,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.4565141944804829,
+      "mass_hit": 1.0
+    },
+    {
+      "seed": 172005,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.3596150400985657,
+      "mass_hit": 1.0
+    }
+  ],
+  "binary": [
+    {
+      "seed": 172001,
+      "connected": [
+        0.1484375,
+        0.109375
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    },
+    {
+      "seed": 172002,
+      "connected": [
+        0.125,
+        0.15625
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    },
+    {
+      "seed": 172003,
+      "connected": [
+        0.140625,
+        0.0703125
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    },
+    {
+      "seed": 172004,
+      "connected": [
+        0.15625,
+        0.171875
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    },
+    {
+      "seed": 172005,
+      "connected": [
+        0.1796875,
+        0.1171875
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    }
+  ],
+  "rank": [
+    {
+      "seed": 172001,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    },
+    {
+      "seed": 172002,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    },
+    {
+      "seed": 172003,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    },
+    {
+      "seed": 172004,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    },
+    {
+      "seed": 172005,
+      "connected": [
+        1.0,
+        1.0
+      ],
+      "max_hist_diff": 0.0,
+      "mass_hit": 0.5
+    }
+  ]
+}
