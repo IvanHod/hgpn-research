@@ -36,3 +36,9 @@ if __name__ == '__main__':
     for k,rows in report.items():
         print(k,np.mean([a['connected'] for a in rows],0),max(a['max_hist_diff'] for a in rows))
     save('rank_pilot.json',report)
+
+
+def figure():
+    from .bend_plot import plot
+    x,y = dataset(64,172012)
+    plot(x,ranked(x),y,172012,'Ранги','rank_tiles.png')
