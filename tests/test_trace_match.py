@@ -41,3 +41,37 @@ class Trace(unittest.TestCase):
             for a,b in [(0*op,g),(op,0*g)]:
                 for v in t.evaluate(a,b,h,np.zeros(4,dtype=int)).values():
                     np.testing.assert_array_equal(v,0)
+
+    def test_mass(self):
+        from src.trace_mass import normalize,brightness
+        x = self.x.copy()
+        x[:,0] *= .2
+        for shared,expected in [(True,1.),(False,.5)]:
+            z = normalize(x,shared)
+            np.testing.assert_allclose(brightness(z),expected)
+            alt = x.copy()
+            alt[:,0] *= 2
+            self.assertEqual(np.array_equal(z[:,1:],normalize(alt,shared)[:,1:]),not shared)
+
+    def test_blank(self):
+        from src.trace_blank import compare
+        b = t.bank(self.l,self.p,self.x)
+        op = t.s.project(b,np.eye(49))[0]
+        blank = t.s.project(t.bank(self.l,self.p,0*self.x[:1]),np.eye(49))[0]
+        for h in range(4):
+            for stage,(idx,g) in enumerate(t.prepare(self.l,self.p,b,h)):
+                d = compare(op,blank,g,h)
+                ref = t.evaluate(op,g,h,idx)
+                np.testing.assert_allclose(d['raw_signed'],32*ref['trace_all'],atol=1e-12)
+                if stage==0:
+                    np.testing.assert_allclose(d['raw_signed'],d['delta_signed'],atol=1e-12)
+                null = compare(np.broadcast_to(blank,op.shape),blank,g,h)
+                np.testing.assert_allclose(null['delta_norm'],0,atol=1e-12)
+
+    def test_swap_mass_only(self):
+        from src.trace_swap import swap
+        for h in range(4):
+            y = swap(self.x,h)
+            np.testing.assert_array_equal(np.delete(y,h,1),np.delete(self.x,h,1))
+            np.testing.assert_allclose(y[:,h].sum(1),self.x[[1,0,3,2],h].sum(1))
+            np.testing.assert_allclose(swap(y,h),self.x)

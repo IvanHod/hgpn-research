@@ -17,6 +17,8 @@ def panels(seed,n=24):
         selected = subset[subset.sum(-1).min(1)>=1][:n]
         assert len(selected)==n
         yield label,'matched',selected
+        # Historical confounded control only. The shared minimum leaks a
+        # per-image identifier in blind pair assignment (cycle 66).
         # Same mass per tile makes the image centroid permutation-invariant.
         mass = selected.sum(-1,keepdims=True)
         yield label,'equal',selected*(mass.min(1,keepdims=True)/mass)
