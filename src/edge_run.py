@@ -2,8 +2,9 @@
 from time import process_time
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-from .transfer_run import model,panels,seeds,save
-from .refit_report import read
+from .transfer_run import model,panels,seeds
+from .refit_report import read,out
+import json
 from .edge_probe import training,fit,measure
 
 
@@ -18,6 +19,17 @@ def run(source,seed,train,examples):
         row = measure(layers,p,params,x)
         records.append(dict(panel=panel,label=label,name=name,cpu=process_time()-t,**row))
     return dict(source=source,seed=seed,fit_s=fit_s,records=records)
+
+
+def compact(name,rows):
+    # Only win/tie/loss enters the paired analysis. Retain all pair indices.
+    for run in rows:
+        for row in run['records']:
+            for k,a in row['data'].items():
+                if k!='supported':
+                    gap = np.array(a)
+                    row['data'][k] = np.where(abs(gap)<=1e-12,0,np.sign(gap)).astype(int).tolist()
+    (out/name).write_text(json.dumps(rows,allow_nan=False,separators=(',',':'))+'\n')
 
 
 def main():
@@ -44,7 +56,7 @@ def main():
                             np.testing.assert_allclose(r['data'][a],ref[b],atol=1e-12)
                 rows.append(result)
                 print(source,seed,result['fit_s'],sum(a['cpu'] for a in result['records']),flush=True)
-            save('edge_'+source+'.json',rows[-3:])
+            compact('edge_'+source+'.json',rows[-3:])
 
 
 if __name__=='__main__':

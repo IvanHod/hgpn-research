@@ -36,3 +36,13 @@ class EdgeTest(unittest.TestCase):
         np.testing.assert_array_equal(self.x[:,:,e.BORDER][:,:,e.INDEX],self.x[:,:,e.EDGES])
         for h in range(4):
             np.testing.assert_array_equal(e.seam(np.zeros((6,4,4,7)),h),0)
+
+    def test_query_locality(self):
+        from src.edge_queries import queries
+        baseline = dict(queries(self.l,self.p,self.x))
+        for h in range(4):
+            other = self.x.copy()
+            other[:,h] = 0
+            for k,f in queries(self.l,self.p,other):
+                np.testing.assert_allclose(np.delete(f,h,1),np.delete(baseline[k],h,1))
+                self.assertGreater(np.linalg.norm(f[:,h]-baseline[k][:,h]),1e-6)
