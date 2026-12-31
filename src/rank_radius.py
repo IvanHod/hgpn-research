@@ -5,12 +5,13 @@ from .rank_layout import radial, run, ranked, connected, interval, read, save
 from .shapes import sample, render
 
 
-def pairs(seed):
+def pairs(seed, *, include_raw=False):
     rows = sample(1024,seed)
     labels = rows[:,0]
     take = (labels==1)|(labels==2)
     labels = labels[take]
-    x = ranked(render(rows[take],14))
+    raw = render(rows[take],14)
+    x = ranked(raw)
     radius = radial(x)
     ids = np.argsort(radius).reshape(-1,2)
     rng = np.random.default_rng(seed+1000)
@@ -25,6 +26,8 @@ def pairs(seed):
     y = labels[idx[:,0]]-labels[idx[:,1]]
     delta = radius[idx[:,0]]-radius[idx[:,1]]
     assert len(np.unique(idx))==256 and y.sum()==0 and (delta*y>0).sum()==64
+    if include_raw:
+        return raw[idx],x[idx],y
     return x[idx],y,abs(delta).mean()
 
 
