@@ -25,3 +25,18 @@ class RankTest(unittest.TestCase):
         np.testing.assert_allclose(np.linalg.norm(random[:,:,:32],axis=1),np.linalg.norm(g,axis=1))
         np.testing.assert_allclose(update(b[:,:,perm],g[:,perm],jac[:,:,perm],p),z,atol=1e-12)
         self.assertGreater(np.linalg.norm(update(b,g[:,perm],jac[:,:,perm],p)-z),1e-4)
+
+    def test_layout(self):
+        from src.rank_layout import layouts
+        rng = np.random.default_rng(72)
+        f = rng.normal(size=(32,196))
+        j = rng.normal(size=(6,32,196))
+        def mirror(a):
+            return a.reshape(*a.shape[:-1],14,14)[...,::-1].reshape(a.shape)
+        items = list(layouts(s.restrict(f),s.restrict(j),rng.permutation(49)))
+        _,g,jac = items[-1]
+        np.testing.assert_allclose(g,s.restrict(mirror(f)))
+        np.testing.assert_allclose(jac,s.restrict(mirror(j)))
+        for _,a,b in items:
+            np.testing.assert_allclose((a*a).sum((0,1)),(f*f).sum(1))
+            np.testing.assert_allclose((b*b).sum((1,2)),(j*j).sum(2))
