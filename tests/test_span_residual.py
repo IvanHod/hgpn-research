@@ -48,3 +48,13 @@ class Residual(unittest.TestCase):
         m,z = r.maps(b)[0]
         best,soft = b@(m@g),b@(z@g)
         np.testing.assert_allclose(r.norm2(g-soft),r.norm2(g-best)+r.norm2(best-soft),atol=1e-11)
+
+    def test_prior(self):
+        from src.residual_prior import calibrate,select
+        prior = calibrate(self.l,self.p,self.x)
+        b,_ = r.local(self.l,self.p,self.x)
+        g = r.query(self.l,self.p,b,3)[0][:,3]
+        m = r.maps(b)[0][0]
+        for i,field in enumerate(g):
+            err = r.norm2(field-b[:,3]@(m[:,3]@field))/r.norm2(field)
+            self.assertEqual(select(prior[3],g)[i],err.mean(0).argmin())
