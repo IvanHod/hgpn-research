@@ -1,31 +1,50 @@
 import unittest
 import numpy as np
-from src.residual import sequential, backward, setup, forward, project
+from src import residual_run as r,span_residual as a
+from src.common_cut import operators,scores
+from src.trace_match import prepare
 
 
-class ResidualTests(unittest.TestCase):
-    def test_chain(self):
-        rng = np.random.default_rng(23)
-        x,y = rng.random((8,49)),np.arange(8)%4
-        for name in ('ascending','descending'):
-            layer,p = setup(name,22)
-            p[2] += rng.normal(0,.1,p[2].shape)
-            z,(q,_,_,cache,r) = sequential(layer,p,x,True)
-            np.testing.assert_allclose(z,sequential(layer,p,x)[0])
-            i = layer.order[0]
-            np.testing.assert_allclose(q[:,i],forward(layer,p,x)[1][0][:,i])
-            for (_,old,_,update),new in zip(cache,[v[1] for v in cache[1:]]+[r],strict=True):
-                self.assertTrue(((new**2).sum(1)<=(old**2).sum(1)+1e-12).all())
-                h,_,scale,_ = update
-                np.testing.assert_allclose((new*h).sum(1),1e-8*scale[:,0],atol=1e-12)
-            for i,g in enumerate(backward(layer,p,x,y)[1]):
-                d = rng.normal(size=g.shape)
-                def loss(t):
-                    v = p.copy()
-                    v[i] = p[i]+t*d
-                    return backward(layer,v,x,y)[0]
-                self.assertAlmostEqual((loss(1e-6)-loss(-1e-6))/2e-6,(g*d).sum(),places=6)
+class Residual(unittest.TestCase):
+    def setUp(self):
+        self.l,self.p = r.model('AD',77)
+        self.x = np.random.default_rng(68).random((4,4,49))
 
-    def test_zero_field(self):
-        a = np.ones((3,49))
-        np.testing.assert_array_equal(project(a,0*a)[0],a)
+    def test_planted(self):
+        d = a.check(77)
+        for key in ('grid_max','cut_max'):
+            self.assertLess(d['known']['svd'][key],1e-11)
+        self.assertEqual(d['opposite']['rank_max'],7)
+        self.assertLess(d['near']['ridge']['max_gain'],1.59)
+
+    def test_zero(self):
+        ops,rank,_,_ = a.maps(np.zeros((4,49,8)))
+        np.testing.assert_array_equal(rank,0)
+        for m in ops:
+            np.testing.assert_array_equal(m,0)
+
+    def test_blind(self):
+        b,e = r.local(self.l,self.p,self.x)
+        old,op = operators(self.l,self.p,self.x)
+        np.testing.assert_allclose(old,b)
+        for h in range(4):
+            g,t,w = r.query(self.l,self.p,b,h)
+            alt = b.copy(order='K')
+            alt[:,h] = 0
+            for i,j in zip((g,t,w),r.query(self.l,self.p,alt,h)):
+                np.testing.assert_array_equal(i,j)
+            winner,fields = prepare(self.l,self.p,b,h)[1]
+            np.testing.assert_array_equal(winner,w)
+            np.testing.assert_allclose(fields,g)
+            ref = scores(op,g,h,w)
+            vals = r.compare(b,e,r.maps(b)[0][1],g,t,h,w)
+            for name in ['one','all']:
+                v = ref['cut_'+name]
+                np.testing.assert_array_equal(vals['seam_'+name],(v>1e-12)+.5*(abs(v)<=1e-12))
+
+    def test_decomposition(self):
+        b,e = r.local(self.l,self.p,self.x)
+        g,t,w = r.query(self.l,self.p,b,0)
+        m,z = r.maps(b)[0]
+        best,soft = b@(m@g),b@(z@g)
+        np.testing.assert_allclose(r.norm2(g-soft),r.norm2(g-best)+r.norm2(best-soft),atol=1e-11)
