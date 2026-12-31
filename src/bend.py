@@ -57,11 +57,12 @@ def hit(score, y):
 
 
 def fixed_area(x, seed, k=16):
-    """Equal histograms. Randomize ties within identical coverage levels."""
+    """Equal histograms. Sample without replacement proportional to coverage."""
     a = x.reshape(*x.shape[:-2], -1)
     assert (a > 0).sum(-1).min() >= k
     rng = np.random.default_rng(seed)
-    ranked = a+rng.uniform(0, 1e-6, a.shape)
+    ranked = np.log(np.maximum(a, 1e-30))+rng.gumbel(size=a.shape)
+    ranked[a == 0] = -np.inf
     indices = np.argpartition(ranked, -k, axis=-1)[..., -k:]
     mask = np.zeros_like(a)
     np.put_along_axis(mask, indices, 1., axis=-1)
