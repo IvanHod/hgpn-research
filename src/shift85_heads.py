@@ -19,7 +19,7 @@ def init(x, mode, seed, width=None):
         return [rng.normal(size=(n,k))/np.sqrt(n), np.zeros(k)]
     if mode == 'linear':
         return pair(d,4)
-    k = 8 if mode == 'cnn' else width or max(4, round(400/(d+5)))
+    k = width or (8 if mode == "cnn" else max(4, round(400/(d+5))))
     return pair(d,k)+pair(k*x.shape[1],4)
 
 

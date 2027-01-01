@@ -4,10 +4,10 @@ import matplotlib.pyplot as plt
 from .shift85 import load, read, out, save, setup, grid, forward, DIST, MOVES
 
 
-def gallery():
-    rows,data = load(0)
+def gallery(loader=load, tag='shift85'):
+    rows,data = loader(0)
     row = rows[2]
-    layer = grid(setup(16,851)[0])
+    layer = grid(setup(16,row['seed'])[0])
     p = list(map(np.asarray,row['weights']))
     j = MOVES.index((.5,0))
     ix = [np.flatnonzero((data['t']==k)&data['mask'][j])[0] for k in range(4)]
@@ -36,7 +36,7 @@ def gallery():
         ax[i,0].set_ylabel(['Line','Angle','Arc','Cross'][k]+f' H{h+1}')
     for a,name in zip(ax[0],['Input','+0.5 px','H 5x5','H shifted','H dense','H shifted','Aligned','Aligned diff','Raw diff']):
         a.set_title(name,fontsize=10)
-    fig.savefig(out/'shift85_gallery.png',dpi=130)
+    fig.savefig(out/f'{tag}_gallery.png',dpi=130)
     plt.close(fig)
 
 
