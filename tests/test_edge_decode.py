@@ -31,3 +31,15 @@ class EdgeTest(unittest.TestCase):
         y = rng.normal(size=(32,2))
         a = decode(x,y,x)
         np.testing.assert_allclose(a,decode(3*x+1,y,3*x+1),atol=1e-10)
+
+    def test_neighbor_variance(self):
+        from src.seam81_report import decompose
+        # Response on each side depends only on its neighbor.
+        err = np.zeros((1,1,4,2,4))
+        err[0,0,:,0,:] = np.array([-1,1,-1,1])[:,None]
+        err[0,0,:,1,:] = np.array([-1,-1,1,1])[:,None]
+        fixed,partner = decompose(err)
+        np.testing.assert_allclose(fixed,0)
+        np.testing.assert_allclose(partner,1)
+        _,partner = decompose(err[...,::-1,:])
+        np.testing.assert_allclose(partner,0)
