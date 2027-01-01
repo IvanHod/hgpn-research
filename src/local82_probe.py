@@ -31,9 +31,10 @@ def extract(layer,p,x,random):
     return {k:np.concatenate([r[k] for r in parts]) for k in parts[0]},np.concatenate(d)
 
 
-def calibration(row):
+def calibration(row,offset=0):
     t = process_time()
     w,seed,base = row['width'],row['seed'],row['base']
+    base += offset
     layer,_ = setup(w,seed,row['kind'])
     p = list(map(np.asarray,row['weights']))
     random = np.random.default_rng(seed+7000).normal(size=(49,6*w))/7

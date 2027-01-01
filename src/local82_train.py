@@ -10,11 +10,12 @@ from .run import fit,metrics,save
 from .shapes import sample,render
 
 BASES = (182011,182051)
-STAGES = dict(start=(4,8),wide=(16,24,32))
+STAGES = dict(start=(4,8),wide=(16,24,32),gabor=(32,),residual=(32,))
 
 
 def setup(w,seed,kind='ring_center'):
-    layer = Carrier(kind)
+    layer = Carrier('ring_center' if kind=='residual' else kind)
+    layer.local_error = kind=='residual'
     layer.bounded = True
     q = bank(seed,w)
     weights = np.random.default_rng(seed+3000).normal(0,.2*np.sqrt(8/w),(6*w,4))
@@ -58,10 +59,11 @@ def run(w,seed,base,ds,kind='ring_center'):
 def main(stage):
     rows = []
     with ProcessPoolExecutor(max_workers=3) as pool:
+        kind = dict(gabor='gabor_center',residual='residual').get(stage,'ring_center')
         for i,base in enumerate(BASES):
             ds = images(base)
             for w in STAGES[stage]:
-                jobs = [pool.submit(run,w,821+3*i+j,base,ds) for j in range(3)]
+                jobs = [pool.submit(run,w,821+3*i+j,base,ds,kind) for j in range(3)]
                 rows.extend(j.result() for j in jobs)
                 print(base,w,[round(float(r['test']['acc']),3) for r in rows[-3:]],flush=True)
     save('local82_'+stage+'.json',dict(rows=rows))

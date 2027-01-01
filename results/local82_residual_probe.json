@@ -1,0 +1,262 @@
+{
+  "rows": [
+    {
+      "seed": 821,
+      "width": 32,
+      "base": 182011,
+      "kind": "residual",
+      "min_rank": 32,
+      "condition": [
+        457.3813608187378,
+        3979.2251553316664
+      ],
+      "effective_rank": 10.61946284633588,
+      "background": {
+        "pixel": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03518221393728998
+        },
+        "random": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03827629546640387
+        },
+        "raw": {
+          "zero_norm": 25.319569174065464,
+          "relative_noise": 0.03141492644103165
+        },
+        "physical": {
+          "zero_norm": 6.0943775296646345,
+          "relative_noise": 0.03691581063539041
+        },
+        "fields": {
+          "zero_norm": 6.884206701846749,
+          "relative_noise": 0.06028429095357098
+        },
+        "span": {
+          "zero_norm": 5.65685424949238,
+          "relative_noise": 0.31523075298274034
+        },
+        "ridge": {
+          "zero_norm": 4.018650451519382,
+          "relative_noise": 0.1406439190037859
+        }
+      },
+      "cpu": 1.963197528
+    },
+    {
+      "seed": 822,
+      "width": 32,
+      "base": 182011,
+      "kind": "residual",
+      "min_rank": 32,
+      "condition": [
+        1256.921806587949,
+        6233.270322026595
+      ],
+      "effective_rank": 8.604772726799933,
+      "background": {
+        "pixel": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03518221393728998
+        },
+        "random": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.0326275980312213
+        },
+        "raw": {
+          "zero_norm": 25.095734127807553,
+          "relative_noise": 0.033001425488996705
+        },
+        "physical": {
+          "zero_norm": 6.14651962129357,
+          "relative_noise": 0.037558500238495926
+        },
+        "fields": {
+          "zero_norm": 6.831112161337101,
+          "relative_noise": 0.061413123027070075
+        },
+        "span": {
+          "zero_norm": 5.656854249492379,
+          "relative_noise": 0.23784593629563125
+        },
+        "ridge": {
+          "zero_norm": 3.7920906344369087,
+          "relative_noise": 0.11637654103077899
+        }
+      },
+      "cpu": 1.9537349080000002
+    },
+    {
+      "seed": 823,
+      "width": 32,
+      "base": 182011,
+      "kind": "residual",
+      "min_rank": 32,
+      "condition": [
+        2660.992578734899,
+        17108.355139093208
+      ],
+      "effective_rank": 9.698760197465734,
+      "background": {
+        "pixel": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03518221393728998
+        },
+        "random": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03291393803734286
+        },
+        "raw": {
+          "zero_norm": 25.8545397473259,
+          "relative_noise": 0.032865208385545165
+        },
+        "physical": {
+          "zero_norm": 6.150683080852786,
+          "relative_noise": 0.03864637710239896
+        },
+        "fields": {
+          "zero_norm": 7.680091968865176,
+          "relative_noise": 0.08833376172763815
+        },
+        "span": {
+          "zero_norm": 5.6568542494923815,
+          "relative_noise": 0.24217599195267123
+        },
+        "ridge": {
+          "zero_norm": 3.803856468321754,
+          "relative_noise": 0.1499838766886154
+        }
+      },
+      "cpu": 1.474711784
+    },
+    {
+      "seed": 824,
+      "width": 32,
+      "base": 182051,
+      "kind": "residual",
+      "min_rank": 32,
+      "condition": [
+        1916.2178386167152,
+        8570.502262793496
+      ],
+      "effective_rank": 8.26917606451834,
+      "background": {
+        "pixel": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03490772946402122
+        },
+        "random": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.036507308450428134
+        },
+        "raw": {
+          "zero_norm": 24.810477999020062,
+          "relative_noise": 0.03436392868265131
+        },
+        "physical": {
+          "zero_norm": 5.898589281787137,
+          "relative_noise": 0.04853226404157598
+        },
+        "fields": {
+          "zero_norm": 5.897157283259521,
+          "relative_noise": 0.06527007354386748
+        },
+        "span": {
+          "zero_norm": 5.656854249492383,
+          "relative_noise": 0.4939956366080533
+        },
+        "ridge": {
+          "zero_norm": 3.8307079847296346,
+          "relative_noise": 0.13023228743788162
+        }
+      },
+      "cpu": 1.1381849050000001
+    },
+    {
+      "seed": 825,
+      "width": 32,
+      "base": 182051,
+      "kind": "residual",
+      "min_rank": 32,
+      "condition": [
+        1787.813620387231,
+        13156.634782909025
+      ],
+      "effective_rank": 8.730897487297346,
+      "background": {
+        "pixel": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03490772946402122
+        },
+        "random": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03474775450931245
+        },
+        "raw": {
+          "zero_norm": 25.555748660243985,
+          "relative_noise": 0.03110820698867144
+        },
+        "physical": {
+          "zero_norm": 6.1139487680766225,
+          "relative_noise": 0.03471277708393457
+        },
+        "fields": {
+          "zero_norm": 6.19331529752965,
+          "relative_noise": 0.05039673590511214
+        },
+        "span": {
+          "zero_norm": 5.65685424949238,
+          "relative_noise": 0.39746217189492616
+        },
+        "ridge": {
+          "zero_norm": 3.8359775699655927,
+          "relative_noise": 0.08774940879688192
+        }
+      },
+      "cpu": 1.5993751209999998
+    },
+    {
+      "seed": 826,
+      "width": 32,
+      "base": 182051,
+      "kind": "residual",
+      "min_rank": 32,
+      "condition": [
+        1994.2247799498846,
+        14081.573244211742
+      ],
+      "effective_rank": 9.824159997722273,
+      "background": {
+        "pixel": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03490772946402122
+        },
+        "random": {
+          "zero_norm": 0.0,
+          "relative_noise": 0.03456657466650069
+        },
+        "raw": {
+          "zero_norm": 25.68828262152902,
+          "relative_noise": 0.03348055911027043
+        },
+        "physical": {
+          "zero_norm": 6.008713840652479,
+          "relative_noise": 0.03468551218785115
+        },
+        "fields": {
+          "zero_norm": 6.1310014026528235,
+          "relative_noise": 0.04654868528038928
+        },
+        "span": {
+          "zero_norm": 5.656854249492381,
+          "relative_noise": 0.17118458067570647
+        },
+        "ridge": {
+          "zero_norm": 3.8291290133863036,
+          "relative_noise": 0.09955184273482573
+        }
+      },
+      "cpu": 1.637532578
+    }
+  ]
+}

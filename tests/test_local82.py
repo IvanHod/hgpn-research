@@ -31,7 +31,11 @@ class TestLocal82(unittest.TestCase):
         self.assertEqual(len(np.unique(x,axis=0)),len(x))
 
     def test_ce_gradient(self):
-        layer,p = setup(16,821)
+        for kind in ('ring_center','gabor_center','residual'):
+            self.gradient(kind)
+
+    def gradient(self,kind):
+        layer,p = setup(16,821,kind)
         x,_ = curves(182004,12)
         y = np.arange(len(x))%4
         _,grad = loss_grad(layer,p,x,y)
