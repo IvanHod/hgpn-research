@@ -49,10 +49,10 @@ def inverse(layer,p,q,x):
     return out
 
 
-def run(row):
+def run(row, tag="shift85"):
     t = process_time()
     w = row['w']
-    _, data = load(row['i'])
+    _, data = load(row['i'], tag)
     idx = np.concatenate([np.flatnonzero(data['t']==k)[:16] for k in range(4)])
     v,mask = data['v'][:,idx],data['mask'][:,idx]
     layer = grid(setup(w,row['seed'])[0])

@@ -62,12 +62,12 @@ def metrics(z, y, mask):
     return info
 
 
-def train(i):
-    x, aug, y, v, mask, t = panel(BASE[i])
-    np.savez_compressed('/tmp/shift85_%d.npz'%i, x=x, aug=aug, y=y, v=v, mask=mask, t=t)
+def train(i, bases=BASE, first_seed=851, tag="shift85"):
+    x, aug, y, v, mask, t = panel(bases[i])
+    np.savez_compressed(f'/tmp/{tag}_{i}.npz', x=x, aug=aug, y=y, v=v, mask=mask, t=t)
     result = []
     for j in range(3):
-        seed = 851+3*i+j
+        seed = first_seed+3*i+j
         for w in WIDTHS:
             layer, p = setup(w, seed)
             grid(layer)
@@ -81,13 +81,13 @@ def train(i):
             result.append(dict(seed=seed, w=w, i=i, params=36*w+4, mac=174*w,
                                weights=[b.tolist() for b in p], original=m, cpu=r['train_cpu_s']))
             print(seed,w,*[round(m[k]['acc'],3) for k in ('all0','all0.5','inside0.5')],flush=True)
-    save(f'shift85_{i}.json', dict(rows=result, moves=MOVES,
+    save(f'{tag}_{i}.json', dict(rows=result, moves=MOVES,
          raster=[dict(rmse=np.mean((u-v[0])**2)**.5, inside=int(k.sum()),
                       mass_change=np.abs((u-v[0]).sum(1)[k]).max()) for u,k in zip(v,mask)]))
 
 
-def load(i):
-    return read(f'shift85_{i}')['rows'], np.load('/tmp/shift85_%d.npz'%i)
+def load(i, tag="shift85"):
+    return read(f'{tag}_{i}')['rows'], np.load(f'/tmp/{tag}_{i}.npz')
 
 
 if __name__ == '__main__':

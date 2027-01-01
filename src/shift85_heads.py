@@ -12,14 +12,14 @@ def inputs(x, mode):
     return x[:,None,:]
 
 
-def init(x, mode, seed):
+def init(x, mode, seed, width=None):
     d = x.shape[-1]
     rng = np.random.default_rng(seed)
     def pair(n,k):
         return [rng.normal(size=(n,k))/np.sqrt(n), np.zeros(k)]
     if mode == 'linear':
         return pair(d,4)
-    k = 8 if mode == 'cnn' else max(4, round(400/(d+5)))
+    k = 8 if mode == 'cnn' else width or max(4, round(400/(d+5)))
     return pair(d,k)+pair(k*x.shape[1],4)
 
 
@@ -40,10 +40,10 @@ def net(p,x,y=None):
     return grads
 
 
-def head(x,y,v,t,mask,mode,seed):
+def head(x,y,v,t,mask,mode,seed,width=None,weights=None):
     start = process_time()
     x = inputs(x,mode)
-    p = init(x,mode,seed)
+    p = init(x,mode,seed,width)
     rng = np.random.default_rng(seed+100)
     m, s = [[np.zeros_like(b) for b in p] for _ in range(2)]
     step = 0
@@ -55,6 +55,8 @@ def head(x,y,v,t,mask,mode,seed):
                 r[:] = .999*r+.001*g*g
                 b -= .025*u/(1-.9**step)/(np.sqrt(r/(1-.999**step))+1e-8)
     cpu = process_time()-start
+    if weights is not None:
+        weights.extend(p)
     z = net(p,inputs(v.reshape(-1,v.shape[-1]),mode)).reshape(len(v),-1,4)
     return dict(cpu=cpu, params=sum(b.size for b in p),
                 mac=p[-2].size+(p[0].size*x.shape[1] if len(p)==4 else 0),
