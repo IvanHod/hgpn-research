@@ -6,6 +6,7 @@ from .seam_side import side
 
 def panel(seed,n,kind,shuffle=False):
     rng = np.random.default_rng(seed)
+    distant = np.random.default_rng(seed+10000)
     images = []
     for i in range(n):
         tangent = (i%2==1) if kind=='mix' else kind=='tangent'
@@ -19,7 +20,7 @@ def panel(seed,n,kind,shuffle=False):
             c = rng.uniform(.32,.92)
             # Distances .5 and 1.5 from the join determine value and slope.
             offsets = np.array([a,b,c,0,-c,-b,-a])
-            order = rng.permutation(5) if shuffle else np.arange(5)
+            order = distant.permutation(5) if shuffle else np.arange(5)
             offsets[2:] = offsets[2:][order]
             if tangent and j==0:
                 offsets = -offsets
