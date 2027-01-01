@@ -1,0 +1,105 @@
+{
+  "cycle": 86,
+  "seed": 861,
+  "test": 186012,
+  "valid_count": 335,
+  "baseline_accuracy": 0.805,
+  "examples": [
+    {
+      "id": 1,
+      "truth": "Прямая",
+      "original": "Прямая",
+      "shifted": "Угол"
+    },
+    {
+      "id": 8,
+      "truth": "Прямая",
+      "original": "Прямая",
+      "shifted": "Дуга"
+    },
+    {
+      "id": 9,
+      "truth": "Прямая",
+      "original": "Прямая",
+      "shifted": "Дуга"
+    },
+    {
+      "id": 10,
+      "truth": "Прямая",
+      "original": "Прямая",
+      "shifted": "Прямая"
+    },
+    {
+      "id": 19,
+      "truth": "Угол",
+      "original": "Дуга",
+      "shifted": "Дуга"
+    },
+    {
+      "id": 20,
+      "truth": "Угол",
+      "original": "Угол",
+      "shifted": "Прямая"
+    },
+    {
+      "id": 25,
+      "truth": "Угол",
+      "original": "Крест",
+      "shifted": "Крест"
+    },
+    {
+      "id": 28,
+      "truth": "Угол",
+      "original": "Угол",
+      "shifted": "Дуга"
+    },
+    {
+      "id": 0,
+      "truth": "Дуга",
+      "original": "Дуга",
+      "shifted": "Дуга"
+    },
+    {
+      "id": 2,
+      "truth": "Дуга",
+      "original": "Дуга",
+      "shifted": "Дуга"
+    },
+    {
+      "id": 5,
+      "truth": "Дуга",
+      "original": "Дуга",
+      "shifted": "Дуга"
+    },
+    {
+      "id": 7,
+      "truth": "Дуга",
+      "original": "Дуга",
+      "shifted": "Дуга"
+    },
+    {
+      "id": 4,
+      "truth": "Крест",
+      "original": "Крест",
+      "shifted": "Крест"
+    },
+    {
+      "id": 6,
+      "truth": "Крест",
+      "original": "Крест",
+      "shifted": "Крест"
+    },
+    {
+      "id": 15,
+      "truth": "Крест",
+      "original": "Крест",
+      "shifted": "Крест"
+    },
+    {
+      "id": 17,
+      "truth": "Крест",
+      "original": "Крест",
+      "shifted": "Крест"
+    }
+  ]
+}
