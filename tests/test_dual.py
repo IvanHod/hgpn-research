@@ -31,3 +31,19 @@ class DualTest(unittest.TestCase):
         self.assertLess(abs(d).max(),.005)
         self.assertEqual(len({a.tobytes() for a in x.reshape(-1,196)}),1280)
         np.testing.assert_array_equal(y.sum(1),0)
+
+    def test_assignment(self):
+        from src.dual_joint import PERM,WEIGHT,decompose
+        design = np.eye(4)[PERM].reshape(24,16)
+        u,sigma,_ = np.linalg.svd(design,full_matrices=False)
+        q = u[:,sigma>1e-10]
+        np.testing.assert_allclose((q@q.T)[0],WEIGHT,atol=1e-14)
+        layers,_ = s.setup(701,True,False)
+        p = list(map(np.asarray,read('visible_geo_unit')['runs'][0]['weights']))
+        x = np.random.default_rng(78).normal(size=(3,14,14))
+        v = decompose(layers,p,x)
+        for geo,label in [(True,'geo'),(False,'sum')]:
+            layers[1].geo = geo
+            cache = s.forward(layers,p,x)[1]
+            np.testing.assert_allclose(v[label+'_score'],cache[8],atol=1e-12)
+            np.testing.assert_allclose(v[label+'_step'],cache[1]-p[2],atol=1e-12)
