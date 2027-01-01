@@ -1,78 +1,63 @@
-"""OPENBLAS_NUM_THREADS=1 python -m src.edge_run first|repeat"""
-import sys
-from concurrent.futures import ProcessPoolExecutor
+"""OPENBLAS_NUM_THREADS=1 python -m src.edge_run"""
 from time import process_time
+from concurrent.futures import ProcessPoolExecutor
 import numpy as np
-from .edge_decode import geometry,quantities,features,predict,s
-from .level import panel,check
-from .dual_run import read,out
-from .run import save
-
-MODES = ('clean','transfer','refit')
-N = 512
+from .transfer_run import model,panels,seeds
+from .refit_report import read,out
+import json
+from .edge_probe import training,fit,measure
 
 
-def dataset(base):
-    blocks = []
-    for moved in (False,True):
-        train,test = [panel(seed,N//4,'mix',moved) for seed in (base,base+1)]
-        check(dict(train=train,test=test))
-        blocks.extend([train[0],test[0]])
-    x = np.concatenate(blocks)
-    _,layout,_,mu = geometry(x)
-    np.testing.assert_array_equal(mu[:2*N],mu[2*N:])
-    return x,layout,mu
+def run(source,seed,train,examples):
+    layers,p = model(source,seed)
+    start = process_time()
+    params = fit(layers,p,train)
+    fit_s = process_time()-start
+    records = []
+    for panel,label,name,x in examples:
+        t = process_time()
+        row = measure(layers,p,params,x)
+        records.append(dict(panel=panel,label=label,name=name,cpu=process_time()-t,**row))
+    return dict(source=source,seed=seed,fit_s=fit_s,records=records)
 
 
-def run(row,mode,data,penalty=.01):
-    t = process_time()
-    x,layout,mu = data
-    layers,initial = s.setup(row['seed'],mode!='sum',False)
-    p = initial if mode=='init' else list(map(np.asarray,row['weights']))
-    blocks,d = {},[]
-    for i,a in enumerate(np.split(x,len(x)//32)):
-        values,sigma = features(layers,p,a)
-        d.append(sigma)
-        for k,v in values.items():
-            if i==0:
-                blocks[k] = np.empty((len(x),*v.shape[1:]))
-            blocks[k][32*i:32*(i+1)] = v
-    d = np.concatenate(d)
-    result = dict(singular=np.array([d.min(),(d[...,0]/d[...,-1]).max()]))
-    idx = np.arange(len(x))//N
-    for k,v in blocks.items():
-        result[k] = np.stack([predict(v,layout,mu,idx==a,idx==b,penalty)
-                              for a,b in [(0,1),(0,3),(2,3)]])
-    result['cpu'] = process_time()-t
-    return result
+def compact(name,rows):
+    # Only win/tie/loss enters the paired analysis. Retain all pair indices.
+    for run in rows:
+        for row in run['records']:
+            for k,a in row['data'].items():
+                if k!='supported':
+                    gap = np.array(a)
+                    row['data'][k] = np.where(abs(gap)<=1e-12,0,np.sign(gap)).astype(int).tolist()
+    (out/name).write_text(json.dumps(rows,allow_nan=False,separators=(',',':'))+'\n')
 
 
-def main(name):
-    base = dict(first=181011,repeat=181051)[name]
-    data = dataset(base)
-    z = read('level_'+name)
-    raw = dict(target=data[2][N:2*N],layout=data[1][N:2*N])
-    doc = dict(base=base,seeds=[r['seed'] for r in z['geo']],modes=MODES,
-               targets=['first','second','join','slope'])
+def main():
+    train = training()
+    examples = [(i,*a) for i in (164003,164004,165001,165002) for a in panels(i,128)
+                if a[1]!='natural' or i>=165001]
+    seen = set()
+    for x in train:
+        seen.add(np.rint(x*255).astype('uint8').tobytes())
+    for _,_,_,batch in examples:
+        assert not any(np.rint(x*255).astype('uint8').tobytes() in seen for x in batch)
+    old = {(r['source'],r['seed'],r['panel'],r['label'],r['name']):r['data']
+           for r in read('transfer_pairs')}
+    rows = []
     with ProcessPoolExecutor(max_workers=3) as pool:
-        for mode in ('init','geo','sum'):
-            jobs = [pool.submit(run,r,mode,data) for r in z['sum' if mode=='sum' else 'geo']]
-            runs = [job.result() for job in jobs]
-            rec = doc[mode] = {}
-            for k in runs[0]:
-                v = np.stack([r[k] for r in runs])
-                assert np.isfinite(v).all()
-                if k in ('cpu','singular'):
-                    rec[k] = v.tolist()
-                    continue
-                raw[mode+'_'+k] = v
-                err = quantities(v)-quantities(raw['target'])
-                rec[k] = np.sqrt(np.mean(err**2,axis=(2,3))).tolist()
-                if mode=='geo':
-                    print(k,np.sqrt(np.mean(err**2,axis=(0,2,3))).round(3).tolist(),flush=True)
-    np.savez_compressed(out/f'edge_{name}.npz',**raw)
-    save('edge_'+name+'.json',doc)
+        for source in ('init','AC','AD'):
+            jobs = [pool.submit(run,source,seed,train,examples) for seed in seeds]
+            for seed,job in zip(seeds,jobs):
+                result = job.result()
+                for r in result['records']:
+                    if r['panel']<165000:
+                        ref = old[source,seed,r['panel'],r['label'],r['name']]
+                        for a,b in [('ridge_full','adapted_best'),('pixel','seam')]:
+                            np.testing.assert_allclose(r['data'][a],ref[b],atol=1e-12)
+                rows.append(result)
+                print(source,seed,result['fit_s'],sum(a['cpu'] for a in result['records']),flush=True)
+            compact('edge_'+source+'.json',rows[-3:])
 
 
 if __name__=='__main__':
-    main(sys.argv[1])
+    main()
