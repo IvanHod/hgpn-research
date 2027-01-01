@@ -34,3 +34,12 @@ class Local83(unittest.TestCase):
         a[:,1] += 2*np.pi
         np.testing.assert_allclose(layer.fields(a)[0],layer.fields(p[0])[0],atol=1e-12)
         np.testing.assert_allclose(layer.features(a),layer.features(p[0]),atol=1e-12)
+
+    def test_shape_metric(self):
+        from src.local83_metric import normalize
+        x = curves(183222,32)[0]
+        layer,p = setup(16,822)
+        z = forward(layer,p,x)[1][2].reshape(len(x),-1,6)[:,:,2:]
+        v,count = normalize(layer,p,z)
+        self.assertEqual(count,0)
+        np.testing.assert_allclose(v@v.T,x@x.T,atol=1e-9)
