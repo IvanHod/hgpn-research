@@ -61,7 +61,7 @@ def head(x,y,v,t,mask,mode,seed):
                 scores=metrics(z,t,mask))
 
 
-def run(seed):
+def run(seed, center=False):
     rows, data = load((seed-851)//3)
     x,aug,y,v,t,mask = [data[k] for k in ('x','aug','y','v','t','mask')]
     results = []
@@ -75,6 +75,9 @@ def run(seed):
             a,b,c = map(encode,(x,aug,v))
         else:
             a,b,c = x,aug,v
+        if center:
+            mean = a.mean(0)
+            a,b,c = a-mean,b-mean,c-mean
         for mode in (['linear','mlp'] if w else ['linear','mlp','cnn']):
             for j,u in enumerate((a,b)):
                 r = head(u,y,c,t,mask,mode,seed)
@@ -86,3 +89,4 @@ def run(seed):
 if __name__=='__main__':
     with ProcessPoolExecutor(3) as pool:
         save('shift85_heads.json',dict(rows=sum(pool.map(run,range(851,857)),[])))
+        save('shift85_center.json',dict(rows=sum(pool.map(run,range(851,857),[True]*6),[])))
