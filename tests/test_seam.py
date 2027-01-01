@@ -39,3 +39,12 @@ class SeamTest(unittest.TestCase):
                 return np.abs(a[:,0]-a[:,1]-a[:,2]+a[:,3]).max()
             self.assertLess(contrast('sum'),1e-12)
             self.assertGreater(contrast('geo'),1e-6)
+
+    def test_halves(self):
+        from src.seam_check import halves
+        from src.seam_side import side
+        x,y = panel(179021,24)
+        a,b = halves(x)
+        np.testing.assert_array_equal(a+b,x)
+        self.assertFalse((a*b).any())
+        np.testing.assert_array_equal(side(x)>0,y)
