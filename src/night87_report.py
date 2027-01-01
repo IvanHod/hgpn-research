@@ -3,7 +3,7 @@ import csv
 import re
 from PIL import Image
 import numpy as np
-from .night87 import ROOT,read,write
+from .night87 import DEFAULT
 from .night87_gallery import SLUGS,CLASSES
 
 
@@ -12,7 +12,8 @@ def stats(x):
     return [v.mean(),v.std(ddof=1),v[:3].mean(),v[3:].mean()]
 
 
-def main():
+def main(study=DEFAULT):
+    read,write = study.read,study.write
     lines = ['''# Ночная серия · 02.01.2027 · W2 и W4
 
 [Краткий отчёт](report.md) · [Все показатели по гармоникам](slots.csv) · [Вариативность и парные ошибки](audit.json) · [Сводка](summary.json) · [Индексы и прогнозы](examples.json)
@@ -26,11 +27,11 @@ def main():
     examples = read('examples.json')
     assert len(examples)==32
     for r in examples:
-        with Image.open(ROOT/r['file']) as im:
+        with Image.open(study.root/r['file']) as im:
             assert im.size==(1440,1920)
             im.verify()
         assert len(set(r['ids']))==4
-    for seed in (871,874):
+    for seed in study.starts:
         for mode,label in [('parallel','Параллельно'),('sequential','По остатку')]:
             for aug in (0,1):
                 links = [f'[{name}]({seed}_{mode}_{aug}_{slug}.png)' for name,slug in zip(CLASSES,SLUGS)]
@@ -61,7 +62,7 @@ def main():
                 lines.append(f"| [{key}]({file}) | {['нет','да'][aug]} | {b[0]['params']} | {b[0]['mac']} | "
                     f"{display(doc['all0']['acc'])} | {display(m['acc'])} | {100*m['macro'][0]:.2f} | {100*m['flip'][0]:.2f} |")
     write('summary.json',summary)
-    with (ROOT/'slots.csv').open('w',newline='') as f:
+    with (study.root/'slots.csv').open('w',newline='') as f:
         rows = []
         for r in read('audit.json')['models']:
             for slot in r['slots']:
@@ -72,8 +73,8 @@ def main():
         writer.writerows(rows)
     doc = '\n'.join(lines)+'\n'
     for link in re.findall(r'\]\(([^)]+)\)',doc):
-        assert (ROOT/link).exists(),link
-    (ROOT/'README.md').write_text(doc)
+        assert (study.root/link).exists(),link
+    (study.root/'README.md').write_text(doc)
 
 
 if __name__=='__main__':

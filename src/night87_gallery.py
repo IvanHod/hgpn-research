@@ -3,7 +3,7 @@ from functools import lru_cache
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 from matplotlib import font_manager,colormaps
-from .night87 import read,write,grid,ROOT
+from .night87 import DEFAULT,grid,ROOT
 from .night87_audit import evaluate,views
 
 CLASSES = ['Прямая','Угол','Дуга','Крест']
@@ -41,7 +41,7 @@ def fields(row,x,initial):
     return layer.fields(p[0])[0],layer.fields(q)[0],z.argmax(-1)
 
 
-def render(seed,mode,aug,c,ids,x,models):
+def render(seed,mode,aug,c,ids,x,models,root=ROOT):
     canvas = Image.new('RGB',(1440,1920),'#eef3f6')
     draw = ImageDraw.Draw(canvas)
     def text(x,y,s,n=20,b=False,color=INK,anchor='lm'):
@@ -94,14 +94,15 @@ def render(seed,mode,aug,c,ids,x,models):
     text(309,1892,'+1',19)
     text(400,1892,'Белый = 0     •     Входы от 0 до 1     •     Сдвиг вправо с повторной отрисовкой',20,False,GRAY)
     name = f'{seed}_{mode}_{int(aug)}_{SLUGS[c]}.png'
-    canvas.save(ROOT/name)
+    canvas.save(root/name)
     return name
 
 
-def main():
+def main(study=DEFAULT):
+    read,write = study.read,study.write
     doc = []
-    for seed in (871,874):
-        x,ok,y = views(seed)
+    for seed in study.starts:
+        x,ok,y = views(seed,study)
         X = x[:2]
         models = {}
         for mode in ['parallel','sequential']:
@@ -122,7 +123,7 @@ def main():
         for mode in ['parallel','sequential']:
             for aug in (0,1):
                 for c,indices in enumerate(ids):
-                    name = render(seed,mode,aug,c,indices,X,models)
+                    name = render(seed,mode,aug,c,indices,X,models,study.root)
                     doc.append(dict(file=name,seed=seed,mode=mode,aug=aug,truth=c,ids=indices,
                         predictions={str(w):[[int(models[mode,aug,w][b][2][r,i]) for b,r in
                             [(0,0),(1,0),(1,1)]] for i in indices] for w in (2,4)}))

@@ -1,4 +1,5 @@
 """5x5 ring+ W2/W4. Single layer, Linear, CE only."""
+from dataclasses import dataclass
 import sys
 import json
 from concurrent.futures import ProcessPoolExecutor
@@ -7,16 +8,25 @@ import numpy as np
 from .shift85 import grid, setup, fit, forward, panel, metrics, MOVES
 from .shift85_heads import head
 
-ROOT = Path('results/night87')
-BASES = (187011,187051)
+@dataclass(frozen=True)
+class Study:
+    root: Path
+    bases: tuple
+    first: int
+
+    def write(self,name,data):
+        (self.root/name).write_text(json.dumps(data,allow_nan=False,indent=1)+'\n')
+
+    def read(self,name):
+        return json.loads((self.root/name).read_text())
+
+    @property
+    def starts(self):
+        return self.first,self.first+3
 
 
-def write(name, data):
-    (ROOT/name).write_text(json.dumps(data,allow_nan=False,indent=1)+'\n')
-
-
-def read(name):
-    return json.loads((ROOT/name).read_text())
+DEFAULT = Study(Path('results/night87'),(187011,187051),871)
+ROOT,BASES,read,write = DEFAULT.root,DEFAULT.bases,DEFAULT.read,DEFAULT.write
 
 
 def model(w,seed):
@@ -58,13 +68,13 @@ def run(job):
     return rows
 
 
-def main(mode):
+def main(mode,study=DEFAULT):
     with ProcessPoolExecutor(3) as pool:
-        datasets = list(pool.map(panel,BASES))
+        datasets = list(pool.map(panel,study.bases))
         for aug in (False,True):
-            jobs = [(mode,871+3*i+j,aug,ds) for i,ds in enumerate(datasets) for j in range(3)]
+            jobs = [(mode,study.first+3*i+j,aug,ds) for i,ds in enumerate(datasets) for j in range(3)]
             rows = sum(pool.map(run,jobs),[])
-            write(f'{mode}_{int(aug)}.json',rows)
+            study.write(f'{mode}_{int(aug)}.json',rows)
             for w in sorted(set(r['w'] for r in rows)):
                 print(mode,aug,w,np.mean([[r['scores'][k]['acc'] for k in ('all0','inside0.5')]
                                          for r in rows if r['w']==w],0),flush=True)

@@ -2,13 +2,13 @@
 from itertools import combinations
 import numpy as np
 from scipy.optimize import linear_sum_assignment
-from .night87 import read, write, BASES, model, predictor, MOVES
+from .night87 import DEFAULT, model, predictor, MOVES
 from .shapes import sample
 from .shift85 import raster
 
 
-def views(seed):
-    rows = sample(100,BASES[(seed-871)//3]+1)
+def views(seed,study=DEFAULT):
+    rows = sample(100,study.bases[(seed-study.first)//3]+1)
     y = rows[:,0].astype(int)
     x,ok = map(np.stack,zip(*(raster(rows,m) for m in MOVES if m==(0,0) or .5 in map(abs,m))))
     return x,ok & ok[0],y
@@ -73,8 +73,9 @@ def diagnostics(r,ds):
                 cosine=pair),signatures,pred
 
 
-def main():
-    data = [views(s) for s in (871,874)]
+def main(study=DEFAULT):
+    read,write = study.read,study.write
+    data = [views(s,study) for s in study.starts]
     docs,matches,paired = [],[],[]
     for mode in ['parallel','sequential']:
         for aug in (0,1):
@@ -83,7 +84,7 @@ def main():
             preds = {}
             for r in rows:
                 seed = r['seed']
-                x,ok,y = data[(seed-871)//3]
+                x,ok,y = data[(seed-study.first)//3]
                 doc,sig,pred = diagnostics(r,(x,ok,y))
                 docs.append(doc)
                 banks[seed,r['w']] = sig
@@ -93,7 +94,7 @@ def main():
                     paired.append(dict(seed=seed,mode=mode,aug=aug,
                         gain=[int((~correct[0]&(pred[0]==y)&(y==c)).sum()) for c in range(4)],
                         loss=[int((correct[0]&(pred[0]!=y)&(y==c)).sum()) for c in range(4)]))
-            for start in (871,874):
+            for start in study.starts:
                 for w in (2,4):
                     for i,j in combinations(range(start,start+3),2):
                         a,b = banks[i,w],banks[j,w]
