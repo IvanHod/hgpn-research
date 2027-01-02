@@ -1,0 +1,58 @@
+[
+ {
+  "seed": 921,
+  "index": 5,
+  "truth": 0,
+  "agree": true,
+  "file": "axis_921_5.png"
+ },
+ {
+  "seed": 921,
+  "index": 4,
+  "truth": 0,
+  "agree": false,
+  "file": "axis_921_4.png"
+ },
+ {
+  "seed": 921,
+  "index": 13,
+  "truth": 2,
+  "agree": true,
+  "file": "axis_921_13.png"
+ },
+ {
+  "seed": 921,
+  "index": 8,
+  "truth": 2,
+  "agree": false,
+  "file": "axis_921_8.png"
+ },
+ {
+  "seed": 924,
+  "index": 4,
+  "truth": 0,
+  "agree": true,
+  "file": "axis_924_4.png"
+ },
+ {
+  "seed": 924,
+  "index": 11,
+  "truth": 0,
+  "agree": false,
+  "file": "axis_924_11.png"
+ },
+ {
+  "seed": 924,
+  "index": 12,
+  "truth": 2,
+  "agree": true,
+  "file": "axis_924_12.png"
+ },
+ {
+  "seed": 924,
+  "index": 16,
+  "truth": 2,
+  "agree": false,
+  "file": "axis_924_16.png"
+ }
+]
