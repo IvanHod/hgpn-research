@@ -43,8 +43,12 @@ class Families(unittest.TestCase):
                     np.testing.assert_allclose(fields[0],h,atol=1e-14)
 
     def test_saved(self):
+        from src.family91 import STUDY
+        self.check_saved(STUDY)
+
+    def check_saved(self,STUDY):
         from PIL import Image
-        from src.family91 import STUDY,evaluate
+        from src.family91 import evaluate
         from src.night87_audit import views
         for i,seed in enumerate(STUDY.starts):
             x,ok,y = views(seed,STUDY)
