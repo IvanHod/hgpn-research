@@ -1,0 +1,58 @@
+[
+ {
+  "seed": 931,
+  "index": 0,
+  "ring": false,
+  "gabor": false,
+  "file": "stroke_931_0.png"
+ },
+ {
+  "seed": 931,
+  "index": 107,
+  "ring": true,
+  "gabor": false,
+  "file": "stroke_931_107.png"
+ },
+ {
+  "seed": 931,
+  "index": 4,
+  "ring": false,
+  "gabor": true,
+  "file": "stroke_931_4.png"
+ },
+ {
+  "seed": 931,
+  "index": 14,
+  "ring": true,
+  "gabor": true,
+  "file": "stroke_931_14.png"
+ },
+ {
+  "seed": 934,
+  "index": 0,
+  "ring": false,
+  "gabor": false,
+  "file": "stroke_934_0.png"
+ },
+ {
+  "seed": 934,
+  "index": 44,
+  "ring": true,
+  "gabor": false,
+  "file": "stroke_934_44.png"
+ },
+ {
+  "seed": 934,
+  "index": 118,
+  "ring": false,
+  "gabor": true,
+  "file": "stroke_934_118.png"
+ },
+ {
+  "seed": 934,
+  "index": 65,
+  "ring": true,
+  "gabor": true,
+  "file": "stroke_934_65.png"
+ }
+]
