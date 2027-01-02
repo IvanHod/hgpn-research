@@ -5,25 +5,25 @@ from .family91_visual import STUDY, NAMES
 from .night87_report import stats
 
 
-def main():
-    lines = ['# Цикл 91 · шесть семейств на окне 5×5','',
+def main(study=STUDY,cycle=91):
+    lines = [f'# Цикл {cycle} · шесть семейств на окне 5×5','',
              '[Выводы](report.md) · [Формулы и бюджет](math.md) · [Сводка](summary.json)','',
              'На листах W2 слева и W4 справа. Верхние две строки показывают базу. Ниже для каждого входа показаны адаптированные поля при инициализации, после обучения и после сдвига вправо на 0,5 px. Красный +1, белый 0, синий −1. Сетка 72×72 служит только для показа.','']
     summary = {}
     for aug in (0,1):
         rows,models,pairs = [],[],[]
         lines.extend(['## '+['Без обучающих сдвигов','С обучающими сдвигами'][aug],''])
-        for i,seed in enumerate(STUDY.starts):
+        for i,seed in enumerate(study.starts):
             file = f'runs_{i}_{aug}.json'
             audit = f'audit_{i}_{aug}.json'
-            rows.extend(STUDY.read(file))
-            data = STUDY.read(audit)
+            rows.extend(study.read(file))
+            data = study.read(audit)
             models.extend(data['models'])
             pairs.extend(data['matching'])
             lines.extend([f'### Seed {seed} · [Веса и ошибки]({file}) · [Поля и абляции]({audit}) · [Примеры](examples_{i}.json)','',
                           '| Семейство | Прямая | Угол | Дуга | Крест |','|---|---|---|---|---|'])
             for k,name in NAMES.items():
-                files = [s['file'] for s in STUDY.read(f'examples_{i}.json') if s['mode']==k and s['aug']==aug]
+                files = [s['file'] for s in study.read(f'examples_{i}.json') if s['mode']==k and s['aug']==aug]
                 assert len(files)==4
                 lines.append('| '+name+' | '+' | '.join(f'[{c}]({f})' for c,f in zip(['Прямая','Угол','Дуга','Крест'],files))+' |')
             lines.append('')
@@ -49,11 +49,11 @@ def main():
                 m = doc['inside0.5']
                 lines.append(f"| {name} W{w} | {acc('all0')} | {acc('inside0.5')} | {100*m['macro'][0]:.2f} | {100*m['flip'][0]:.2f} | {m['ce'][0]:.3f} |")
         lines.append('')
-    STUDY.write('summary.json',summary)
+    study.write('summary.json',summary)
     text = '\n'.join(lines)
-    for path in re.findall(r'\]\(([^)]+)\)',text+(STUDY.root/'report.md').read_text()):
-        assert (STUDY.root/path).is_file(),path
-    (STUDY.root/'README.md').write_text(text)
+    for path in re.findall(r'\]\(([^)]+)\)',text+(study.root/'report.md').read_text()):
+        assert (study.root/path).is_file(),path
+    (study.root/'README.md').write_text(text)
 
 
 if __name__=='__main__':

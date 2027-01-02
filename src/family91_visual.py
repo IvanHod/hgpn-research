@@ -47,7 +47,7 @@ def audit(rows,ds):
     return docs,match
 
 
-def gallery(rows,ds,seed):
+def gallery(rows,ds,seed,study=STUDY):
     x,ok,y = ds
     x = x[:2]
     rows = [r for r in rows if r['seed']==seed]
@@ -72,19 +72,23 @@ def gallery(rows,ds,seed):
             models[mode,aug,row['w']] = data
         for aug in (0,1):
             for c,indices in enumerate(ids):
-                name = render(seed,mode,aug,c,indices,x,models,STUDY.root,NAMES[mode])
+                name = render(seed,mode,aug,c,indices,x,models,study.root,NAMES[mode])
                 result.append(dict(file=name,seed=seed,mode=mode,aug=aug,truth=c,ids=indices,
                     predictions={str(w):[[models[mode,aug,w][b][2][r,i] for b,r in
                         [(0,0),(1,0),(1,1)]] for i in indices] for w in (2,4)}))
     return result
 
 
-if __name__=='__main__':
-    for i in map(int,sys.argv[1:]):
-        seed = STUDY.starts[i]
-        ds = views(seed,STUDY)
-        groups = [STUDY.read(f'runs_{i}_{a}.json') for a in (0,1)]
+def visual(indices,study=STUDY):
+    for i in indices:
+        seed = study.starts[i]
+        ds = views(seed,study)
+        groups = [study.read(f'runs_{i}_{a}.json') for a in (0,1)]
         for a,rows in enumerate(groups):
             docs,match = audit(rows,ds)
-            STUDY.write(f'audit_{i}_{a}.json',dict(models=docs,matching=match))
-        STUDY.write(f'examples_{i}.json',gallery(sum(groups,[]),ds,seed))
+            study.write(f'audit_{i}_{a}.json',dict(models=docs,matching=match))
+        study.write(f'examples_{i}.json',gallery(sum(groups,[]),ds,seed,study))
+
+
+if __name__=='__main__':
+    visual(map(int,sys.argv[1:]))

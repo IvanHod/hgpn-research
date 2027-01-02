@@ -85,14 +85,18 @@ def run(job):
     return rows
 
 
-if __name__=='__main__':
-    STUDY.root.mkdir(exist_ok=True)
-    for i in map(int,sys.argv[1:]):
-        ds = panel(STUDY.bases[i])
+def train(indices,study=STUDY):
+    study.root.mkdir(exist_ok=True)
+    for i in indices:
+        ds = panel(study.bases[i])
         with ProcessPoolExecutor(3) as pool:
             for aug in (0,1):
-                jobs = [(k,STUDY.starts[i]+j,aug,ds) for k in DIMS for j in range(3)]
+                jobs = [(k,study.starts[i]+j,aug,ds) for k in DIMS for j in range(3)]
                 rows = sum(pool.map(run,jobs),[])
-                STUDY.write(f'runs_{i}_{aug}.json',rows)
+                study.write(f'runs_{i}_{aug}.json',rows)
                 print(i,aug,np.mean([[r['scores'][k]['acc'] for k in ('all0','inside0.5')]
                       for r in rows],axis=0),flush=True)
+
+
+if __name__=='__main__':
+    train(map(int,sys.argv[1:]))
