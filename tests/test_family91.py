@@ -41,3 +41,32 @@ class Families(unittest.TestCase):
                 fields = [l.fields(params[0])[0] for l,params in (setup(k,w,913) for k in group)]
                 for h in fields[1:]:
                     np.testing.assert_allclose(fields[0],h,atol=1e-14)
+
+    def test_saved(self):
+        from PIL import Image
+        from src.family91 import STUDY,evaluate
+        from src.night87_audit import views
+        for i,seed in enumerate(STUDY.starts):
+            x,ok,y = views(seed,STUDY)
+            examples = STUDY.read(f'examples_{i}.json')
+            self.assertEqual(len(examples),48)
+            for a in (0,1):
+                for r in STUDY.read(f'runs_{i}_{a}.json'):
+                    self.assertEqual(r['params'],6*r['dim']+4)
+                    for s in r['scores'].values():
+                        cm = np.array(s['cm'])
+                        self.assertEqual(cm.sum(),s['n'])
+                        self.assertAlmostEqual(cm.trace()/cm.sum(),s['acc'])
+                        self.assertAlmostEqual((cm.diagonal()/cm.sum(1)).mean(),s['macro'])
+                    if r['seed']!=seed:
+                        continue
+                    for e in examples:
+                        if e['aug']!=a or e['mode']!=r['mode']:
+                            continue
+                        with Image.open(STUDY.root/e['file']) as image:
+                            image.verify()
+                        ids = e['ids']
+                        self.assertEqual(ids,examples[e['truth']]['ids'])
+                        self.assertTrue(ok[1,ids].all() and (y[ids]==e['truth']).all())
+                        before,after = [evaluate(r,x[:2,ids],b)[2].argmax(-1) for b in (True,False)]
+                        np.testing.assert_array_equal(np.column_stack([before[0],*after]),e['predictions'][str(r['w'])])
