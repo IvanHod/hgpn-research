@@ -41,7 +41,7 @@ def fields(row,x,initial):
     return layer.fields(p[0])[0],layer.fields(q)[0],z.argmax(-1)
 
 
-def render(seed,mode,aug,c,ids,x,models,root=ROOT):
+def render(seed,mode,aug,c,ids,x,models,root=ROOT,title=None):
     canvas = Image.new('RGB',(1440,1920),'#eef3f6')
     draw = ImageDraw.Draw(canvas)
     def text(x,y,s,n=20,b=False,color=INK,anchor='lm'):
@@ -50,7 +50,7 @@ def render(seed,mode,aug,c,ids,x,models,root=ROOT):
         rgb = colormaps['RdBu_r']((a.reshape(72,72)+1)/2,bytes=True)[...,:3]
         canvas.paste(Image.fromarray(rgb).resize((SIZE,SIZE),Image.Resampling.BICUBIC),(left,top))
     draw.rectangle((0,0,1440,110),fill=INK)
-    kind = 'Параллельно' if mode=='parallel' else 'По остатку'
+    kind = title or ('Параллельно' if mode=='parallel' else 'По остатку')
     label = 'со сдвигами' if aug else 'без сдвигов'
     text(36,39,f'{CLASSES[c]}   /   W2 и W4     •     {kind}     •     обучение {label}',32,True,'white')
     text(37,83,f'Seed {seed}    /    5×5    /    одна строка — один вход для обеих моделей',21,False,'#b9dbe3')

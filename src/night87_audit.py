@@ -34,7 +34,7 @@ def ce(z,y):
     return (np.logaddexp.reduce(z,1)-z[np.arange(len(y)),y]).mean()
 
 
-def diagnostics(r,ds):
+def diagnostics(r,ds,evaluate=evaluate):
     x,ok,y = ds
     layer,p,z,q,f = evaluate(r,x)
     h = layer.fields(q)[0]
@@ -46,16 +46,17 @@ def diagnostics(r,ds):
     assert np.isclose((pred[0]==y).mean(),r['scores']['all0']['acc'])
     assert np.isclose((pred[1:]==y)[valid].mean(),r['scores']['inside0.5']['acc'])
     records = []
+    d = q.shape[-1]
     for i,a in enumerate(signatures):
         field = h[0,:,i]
         means = np.stack([field[y==c].mean(0) for c in range(4)])
         halves = [np.stack([field[y==c][k::2].mean(0) for c in range(4)]) for k in range(2)]
         repeat = cosine(*[v-v.mean(0) for v in halves])
         phase = q[:,:,i,1]
-        amp = np.linalg.norm(f[:,:,6*i:6*i+2],axis=-1)
-        # Replace just the six coordinates seen by Linear. No recurrence rerun.
+        amp = np.linalg.norm(f[:,:,d*i:d*i+2],axis=-1)
+        # Replace just the coordinates seen by Linear. No recurrence rerun.
         changed = f.copy()
-        sl = slice(i*6,i*6+6)
+        sl = slice(i*d,i*d+d)
         changed[:,:,sl] = f[0,:,sl].mean(0)
         alt = changed@p[2]+p[3]
         cost = (pred==y).astype(float)-(alt.argmax(-1)==y)
